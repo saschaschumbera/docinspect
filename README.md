@@ -27,6 +27,11 @@ pip install -e ".[web]"
 python -m docinspect serve        # http://127.0.0.1:8317
 ```
 
+Die Oberfläche folgt dem System-Farbschema (hell/dunkel, inkl. Formularelemente über `color-scheme`).
+Ein 60-Sekunden-Demo-Video (Live-Aufnahme dieser Oberfläche) steht in der Case Study auf
+sascha-schumbera.dev/case-studies/docinspect; Aufnahme- und Schnittprojekt:
+`Projekte/erklärvideos_2.0/videos/docinspect-demo` (README dort, inkl. Hinweis zur Aktualitätsprüfung bei Neuaufnahmen).
+
 ## Datenschutz
 
 Zwei Cloud-Aufrufe gibt es: die KI-Extraktion und die Arbeitgeber-Recherche.
