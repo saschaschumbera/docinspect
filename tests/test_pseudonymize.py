@@ -62,3 +62,38 @@ def test_fail_closed_on_leftovers(monkeypatch):
     monkeypatch.setattr(mod, "_PATTERNS", [k for k in mod._PATTERNS if k[0] != "STEUERID"])
     with pytest.raises(PseudonymizationError):
         mod.pseudonymize("Steuer-ID 77273177842", ["Elena Brandt"])
+
+
+@pytest.mark.parametrize("text", [
+    "Netto-Abzüge: Stellplatz 40,00",
+    "Firmenparkplatz 25,00",
+    "Fahrtkostenzuschuss Arbeitsweg 30,00",
+])
+def test_net_deductions_named_like_streets_stay_intact(text):
+    """Regressionsfall: "Stellplatz 40" wurde als Adresse ersetzt und zerstörte den Betrag."""
+    assert pseudonymize(text, ["Erika Mustermann"]).text == text
+
+
+def test_short_name_parts_are_replaced_and_checked():
+    """Regressionsfall: Namensteile unter 3 Zeichen blieben im Klartext, ohne dass die Restprüfung anschlug."""
+    p = pseudonymize("Name Bo Li Geburtsdatum 01.02.1990", ["Bo Li"])
+    assert "Bo" not in p.text and "Li" not in p.text
+
+
+def test_umlaut_spellings_are_replaced():
+    p = pseudonymize("Name Juergen Mueller, früher Müller", ["Jürgen Müller"])
+    for secret in ["Juergen", "Mueller", "Müller"]:
+        assert secret not in p.text
+
+
+def test_religion_and_bank_account_are_replaced():
+    p = pseudonymize("Konfession rk  Konto 1234567890 BLZ 37040044  Betrag 1.234,56", ["Erika Mustermann"])
+    for secret in [" rk ", "1234567890", "37040044"]:
+        assert secret not in p.text
+    assert "1.234,56" in p.text
+
+
+def test_compact_datev_birth_date_is_replaced_via_sv_number():
+    p = pseudonymize("00001 011074 1 rk\nSV 54011074W490\nL 4.51500 67940", ["Robert Wichtig"])
+    assert "011074" not in p.text
+    assert "4.51500" in p.text and "67940" in p.text  # Beträge ohne Komma bleiben

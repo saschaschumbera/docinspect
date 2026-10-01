@@ -130,12 +130,21 @@ def de_amount_to_decimal(s: str) -> Decimal:
 
 
 def de_date(s: str) -> date:
-    """TT.MM.JJJJ wie im Dokument; ISO wird toleriert (das Modell formatiert gelegentlich um)."""
+    """TT.MM.JJJJ wie im Dokument; ISO wird toleriert (das Modell formatiert gelegentlich um),
+    ebenso DATEV-Kurzformen TTMMJJ/TTMMJJJJ (kommen über Platzhalter unverändert zurück)."""
     s = s.strip()
-    if m := re.fullmatch(r"(\d{1,2})\.(\d{1,2})\.(\d{4})", s):
-        return date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
-    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
-        return date.fromisoformat(s)
+    try:
+        if m := re.fullmatch(r"(\d{1,2})\.(\d{1,2})\.(\d{4})", s):
+            return date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+            return date.fromisoformat(s)
+        if re.fullmatch(r"\d{8}", s):
+            return date(int(s[4:]), int(s[2:4]), int(s[:2]))
+        if re.fullmatch(r"\d{6}", s):
+            yy = int(s[4:])
+            return date(yy + (2000 if yy <= date.today().year % 100 else 1900), int(s[2:4]), int(s[:2]))
+    except ValueError:
+        pass
     raise ExtractionError(f"Datum nicht lesbar: {s!r}")
 
 

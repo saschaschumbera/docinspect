@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from .employer import check_employer
+from .pseudonymize import mentions_name
 import fitz
 
 from .extract import ExtractionError, extract_raw, is_scan, pdf_text, to_payslip, unverified, verify
@@ -92,6 +93,14 @@ def inspect_pdf(pdf_path: str | Path, names: list[str], web: bool = True) -> tup
         return None, Report(verdict=verdict(findings), findings=findings)
     payslip, report = check_extracted(raw, pdf_path)
     if web and payslip is not None and payslip.employer_name:
-        findings = report.findings + check_employer(payslip.employer_name, payslip.employer_address)
+        employer = f"{payslip.employer_name} {payslip.employer_address}"
+        if mentions_name(employer, names):
+            # Einzelunternehmen tragen oft den Namen der Person — der ginge sonst im Klartext an die Websuche.
+            extra = [Finding(rule_id="AG_EXISTENZ", severity="soft", passed=False,
+                             message="Arbeitgeber-Recherche ausgelassen: Firmenname oder -anschrift enthält den Namen "
+                                     "der Person (Einzelunternehmen?) — manuell prüfen")]
+        else:
+            extra = check_employer(payslip.employer_name, payslip.employer_address)
+        findings = report.findings + extra
         report = Report(verdict=verdict(findings), findings=findings)
     return payslip, report

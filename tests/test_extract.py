@@ -28,6 +28,8 @@ def test_de_amount_rejects_other_formats(text):
 def test_de_date():
     assert de_date("24.02.1999") == date(1999, 2, 24)
     assert de_date("1999-02-24") == date(1999, 2, 24)
+    assert de_date("011074") == date(1974, 10, 1)      # DATEV-Kurzform
+    assert de_date("01102010") == date(2010, 10, 1)
     with pytest.raises(ExtractionError):
         de_date("24/02/1999")
 

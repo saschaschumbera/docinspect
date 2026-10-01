@@ -29,14 +29,23 @@ python -m docinspect serve        # http://127.0.0.1:8317
 
 ## Datenschutz
 
-- **Vor jeder Cloud-Verarbeitung pseudonymisiert:** Name, SV-Nummer, Steuer-ID, IBAN, Datumsangaben und
-  Straße mit Hausnummer werden lokal durch Platzhalter ersetzt; das Modell gibt Platzhalter zurück, der Code
-  setzt die Originale wieder ein. Beträge bleiben lesbar — ohne sie keine Extraktion.
+Zwei Cloud-Aufrufe gibt es: die KI-Extraktion und die Arbeitgeber-Recherche.
+
+- **Vor der KI-Extraktion pseudonymisiert:** Name (auch Umlaut-Schreibweisen), SV-Nummer, Steuer-ID, IBAN,
+  Kontonummer/BLZ, alle Datumsangaben (auch das kompakte DATEV-Geburtsdatum, erkannt über die SV-Nummer),
+  Straße mit Hausnummer und Konfession werden lokal durch Platzhalter ersetzt; der Code setzt die Originale
+  danach wieder ein — Regeln und Belegprüfung arbeiten auf den Originalwerten.
+  **Nicht ersetzt:** Beträge (ohne sie keine Extraktion), PLZ/Ort, Arbeitgeber, Steuerklasse, Kinderzahl.
 - **Fail-closed:** Fehlt der Name der Person (bei einem Kreditantrag kennt die Bank ihn) oder steht nach dem
-  Ersetzen noch eine Kennung oder ein Namensteil im Text, wird abgebrochen — nichts verlässt den Rechner.
+  Ersetzen noch eine Kennung, ein Namensteil oder das Geburtsdatum im Text, wird abgebrochen — nichts wird versendet.
+- **Der Agent ist isoliert:** Codex läuft ohne Nutzerkonfiguration (keine MCP-Server, keine Hooks) und ohne
+  Shell-, Browser- und App-Werkzeuge. Ohne diese Schalter konnte er trotz `read-only`-Sandbox Dateien außerhalb
+  seines Arbeitsordners lesen — per Prompt-Injection aus einer präparierten Abrechnung ausnutzbar.
+  `python eval/check_isolation.py` weist nach, dass eine Kennwort-Datei nicht lesbar ist.
+- **Arbeitgeber-Recherche:** erhält nur Name und Anschrift des Arbeitgebers — und entfällt, wenn darin der Name
+  der Person steht (Einzelunternehmen).
 - **Platzhalter verraten keine Bedeutung, die das Format nicht beweist:** `[SVNR_n]`/`[STEUERID_n]` nur bei
   gültiger Prüfziffer, sonst neutral `[ID_n]` (siehe Realitätscheck).
-- An die Arbeitgeber-Recherche gehen nur Name und Anschrift des Arbeitgebers.
 
 ## Was geprüft wird
 
@@ -59,6 +68,10 @@ kleine Firma online nicht auffindbar ist, beweist nichts. Rechengrößen 2024–
 [`rates.py`](src/docinspect/rates.py).
 
 ## Eval
+
+> **Stand der Zahlen:** Sie stammen aus den vollständigen Läufen vor der Härtung der Pseudonymisierung
+> und der Agent-Isolierung (siehe Datenschutz). Ein Teil-Neulauf danach (45 synthetische Abrechnungen,
+> 1260/1260 Felder, alle Manipulationen erkannt) bestätigt sie; der vollständige Neulauf steht aus.
 
 ### 1. Synthetisches Set — Manipulationen
 
@@ -126,7 +139,10 @@ pytest
 
 - Lohnsteuer wird nicht nachgerechnet (geplant: BMF-Programmablaufplan); der Generator nähert sie nur an.
 - PDF-Forensik greift nur bei digital erzeugten PDFs; Scans werden per OCR (Tesseract) gelesen, aber nie ROT.
-- Kompakte DATEV-Datumsangaben (`011074`) werden nicht pseudonymisiert — ein Muster dafür träfe Beträge ohne Komma.
+- Kompakte DATEV-Datumsangaben werden nur ersetzt, wenn sie dem Geburtsdatum aus der SV-Nummer entsprechen; andere
+  (z. B. Eintritt `010120`) bleiben stehen — ein allgemeines Muster dafür träfe Beträge ohne Komma.
+- Namen werden über den übergebenen Namen erkannt, nicht per NER: abweichende Schreibweisen jenseits der
+  Umlaut-Varianten (Tippfehler, OCR-Fehler) werden nicht erkannt.
 - Codex CLI: ~10 s pro Extraktion, ~20–40 s pro Arbeitgeber-Recherche — Prototyp; im Betrieb direkter API-Aufruf.
 - Alle Testdaten sind synthetisch und als MUSTER gekennzeichnet; echte Abrechnungen gehören nicht ins Repo.
 
