@@ -23,8 +23,8 @@ Extrahiert: 12/2025, Brutto 5.973,80, Netto 4.212,90
 
 Extrahiert: 12/2009, Brutto 1.968,00, Netto 1.299,17
 
-- **ARITH_NETTO** (soft): Netto = Brutto − Steuern − SV-Beiträge — beruht auf nicht belegtem Wert, manuell prüfen — Soll: 1293.57 € · Ist: 1299.17 €
-- **ARITH_AUSZAHLUNG** (soft): Auszahlung = Netto − sonstige Abzüge — Scan: OCR-Lesefehler möglich, gegen das Original prüfen — Soll: 1259.17 € · Ist: 1254.17 €
+- **ARITH_NETTO** (soft): Netto = Brutto − Steuern − SV-Beiträge — beruht auf nicht belegtem Wert, manuell prüfen — Soll: 1.293,57 € · Ist: 1.299,17 €
+- **ARITH_AUSZAHLUNG** (soft): Auszahlung = Netto − sonstige Abzüge — Scan: OCR-Lesefehler möglich, gegen das Original prüfen — Soll: 1.259,17 € · Ist: 1.254,17 €
 - **ID_STEUER** (soft): Steuer-ID fehlt — Soll: – · Ist: –
 - **EXTRAKT_BELEGT** (soft): Jeder ausgelesene Wert steht wörtlich im Dokument (Schutz vor Lese-/Halluzinationsfehlern) — Soll: – · Ist: lohnsteuer=238,66, soli=13,17, kirchensteuer=19,09, kv_an=155,48, pv_an=24,15, rv_an=196,32, av_an=27,56, ytd_brutto=25.490,00
 

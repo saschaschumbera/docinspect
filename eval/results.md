@@ -21,4 +21,4 @@
 
 ## Fehlalarme im Detail
 
-- `024_genuine` (Profil `raise_large`): YTD_AVG: Ø 3543.05 € vs. 3900.00 €
+- `024_genuine` (Profil `raise_large`): YTD_AVG: Ø 3.543,05 € vs. 3.900,00 €

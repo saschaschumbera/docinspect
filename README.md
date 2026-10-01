@@ -19,6 +19,14 @@ python -m docinspect check abrechnung.pdf --name "Erika Mustermann" --offline   
 python -m docinspect check abrechnung.pdf --name "Erika Mustermann" --show-redacted  # zeigt, was das Modell bekäme
 ```
 
+Lokale Web-Oberfläche (nur `127.0.0.1`): PDF hochladen, Name eingeben → Ampel-Bericht mit Soll/Ist je Befund
+und Anzeige genau des pseudonymisierten Texts, den die KI gesehen hat.
+
+```bash
+pip install -e ".[web]"
+python -m docinspect serve        # http://127.0.0.1:8317
+```
+
 ## Datenschutz
 
 - **Vor jeder Cloud-Verarbeitung pseudonymisiert:** Name, SV-Nummer, Steuer-ID, IBAN, Datumsangaben und
@@ -127,4 +135,4 @@ pytest
 1. ✅ Regelwerk, PDF-Forensik, synthetisches Eval-Set
 2. ✅ KI-Extraktion + Belegprüfung; Realitätscheck auf Mustern echter Lohnprogramme
 3. ✅ Arbeitgeber-Recherche, Pseudonymisierung fail-closed, OCR für Scans
-4. Oberfläche, Case Study
+4. ✅ Lokale Web-Oberfläche · Case Study

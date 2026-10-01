@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DocInspect</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #14171c; --muted: #5d6673; --line: #e3e6ea;
+    --red: #c62828; --red-bg: #fdecec; --yellow: #a15c00; --yellow-bg: #fff4e0;
+    --green: #1e7a3c; --green-bg: #e7f5ec; --accent: #1f3a5f; --code: #f0f2f5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1216; --card: #171b21; --text: #e6e9ee; --muted: #98a2b0; --line: #2a3039;
+      --red: #ff6b6b; --red-bg: #3a1c1c; --yellow: #f5b14c; --yellow-bg: #3a2c14;
+      --green: #5fd38a; --green-bg: #15301f; --accent: #8fb3e6; --code: #11151a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 880px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  input[type=text], input[type=file] { width: 100%; padding: 10px 12px; border: 1px solid var(--line);
+         border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 640px) { .row { grid-template-columns: 1fr; } }
+  .check { display: flex; align-items: center; gap: 8px; margin: 16px 0; color: var(--muted); font-size: 14px; }
+  button { background: var(--accent); color: var(--card); border: 0; border-radius: 8px; padding: 10px 18px;
+           font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .steps { list-style: none; padding: 0; margin: 0; }
+  .steps li { padding: 4px 0; color: var(--muted); }
+  .steps li.active { color: var(--text); font-weight: 600; }
+  .steps li.active::before { content: "● "; color: var(--accent); }
+  .steps li.done::before { content: "✓ "; color: var(--green); }
+  .verdict { border-radius: 10px; padding: 18px 20px; margin-bottom: 16px; font-weight: 600; font-size: 18px; }
+  .verdict small { display: block; font-weight: 400; font-size: 14px; margin-top: 2px; }
+  .v-RED { background: var(--red-bg); color: var(--red); }
+  .v-YELLOW { background: var(--yellow-bg); color: var(--yellow); }
+  .v-GREEN { background: var(--green-bg); color: var(--green); }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .facts div span { display: block; font-size: 12px; color: var(--muted); }
+  .facts div b { font-variant-numeric: tabular-nums; }
+  h2 { font-size: 15px; margin: 0 0 12px; }
+  .finding { border-top: 1px solid var(--line); padding: 10px 0; display: grid; grid-template-columns: 22px 1fr; gap: 8px; }
+  .finding:first-of-type { border-top: 0; }
+  .mark { font-weight: 700; }
+  .s-hard .mark { color: var(--red); } .s-soft .mark { color: var(--yellow); } .ok .mark { color: var(--green); }
+  .rule { font: 12px ui-monospace, Consolas, monospace; color: var(--muted); }
+  .soll { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+  pre { background: var(--code); border-radius: 8px; padding: 14px; font: 12px/1.45 ui-monospace, Consolas, monospace;
+        white-space: pre-wrap; max-height: 420px; overflow: auto; }
+  .ph { background: var(--accent); color: var(--card); border-radius: 3px; padding: 0 3px; }
+  .error { color: var(--red); }
+</style>
+</head>
+<body>
+<main>
+  <h1>DocInspect</h1>
+  <p class="sub">Plausibilitäts- und Manipulationsprüfung von Gehaltsabrechnungen für Kreditanträge</p>
+
+  <form class="card" id="form">
+    <div class="row">
+      <div><label for="file">Gehaltsabrechnung (PDF)</label><input type="file" id="file" accept="application/pdf" required></div>
+      <div><label for="name">Name der Person laut Antrag</label><input type="text" id="name" placeholder="z. B. Erika Mustermann" required></div>
+    </div>
+    <label class="check"><input type="checkbox" id="web" checked> Arbeitgeber online prüfen (nur Name und Anschrift des Arbeitgebers verlassen den Rechner)</label>
+    <button id="go">Prüfen</button>
+    <p class="hint">Personenbezogene Daten werden vor der KI-Verarbeitung lokal durch Platzhalter ersetzt.</p>
+  </form>
+
+  <div class="card" id="progress" hidden>
+    <ul class="steps">
+      <li>Text lesen und pseudonymisieren</li>
+      <li>Werte auslesen (KI) und gegen das Dokument belegen</li>
+      <li>Regeln und PDF-Forensik</li>
+      <li>Arbeitgeber recherchieren</li>
+    </ul>
+  </div>
+
+  <div id="result"></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const eur = (v) => v == null ? "–" : Number(v).toLocaleString("de-DE", {style: "currency", currency: "EUR"});
+const VERDICT = {
+  RED: ["ROT — Manipulation oder Fehler", "Mindestens ein rechnerisch oder formal unmöglicher Befund."],
+  YELLOW: ["GELB — manuell prüfen", "Auffälligkeiten, die ein Mensch bewerten sollte."],
+  GREEN: ["GRÜN — unauffällig", "Alle Prüfungen bestanden."],
+};
+
+function animateSteps(web) {
+  const items = [...document.querySelectorAll(".steps li")];
+  items[3].hidden = !web;
+  let i = 0;
+  items.forEach((li) => li.className = "");
+  items[0].className = "active";
+  return setInterval(() => {
+    if (i < items.length - 1 && !items[i + 1].hidden) {
+      items[i].className = "done"; i++; items[i].className = "active";
+    }
+  }, 9000);
+}
+
+function finding(f) {
+  const cls = f.passed ? "ok" : `s-${f.severity}`;
+  const mark = f.passed ? "✓" : f.severity === "hard" ? "✗" : "!";
+  const soll = f.passed ? ""
+    : f.expected ? `<div class="soll">Soll: ${esc(f.expected)} · Ist: ${esc(f.actual || "–")}</div>`
+    : f.actual ? `<div class="soll">${esc(f.actual)}</div>` : "";
+  return `<div class="finding ${cls}"><div class="mark">${mark}</div>
+    <div><div>${esc(f.message)}</div><div class="rule">${esc(f.rule_id)}</div>${soll}</div></div>`;
+}
+
+function render(r) {
+  const [title, text] = VERDICT[r.verdict];
+  const failed = r.findings.filter((f) => !f.passed)
+    .sort((a, b) => (a.severity === "hard" ? 0 : 1) - (b.severity === "hard" ? 0 : 1));
+  const passed = r.findings.filter((f) => f.passed && f.severity !== "info");
+  const p = r.payslip;
+  const facts = p ? `<div class="card facts">
+      <div><span>Arbeitgeber</span><b>${esc(p.employer_name || "–")}</b></div>
+      <div><span>Zeitraum</span><b>${String(p.period_month).padStart(2, "0")}/${p.period_year}</b></div>
+      <div><span>Brutto</span><b>${eur(p.brutto)}</b></div>
+      <div><span>Netto</span><b>${eur(p.netto)}</b></div>
+      <div><span>Auszahlung</span><b>${eur(p.auszahlung)}</b></div></div>` : "";
+  const redacted = esc(r.redacted_text).replace(/\[[A-Z]+_\d+\]/g, (m) => `<span class="ph">${m}</span>`);
+  $("result").innerHTML = `
+    <div class="verdict v-${r.verdict}">${title}<small>${text}</small></div>
+    ${facts}
+    <div class="card"><h2>Befunde (${failed.length})</h2>${failed.map(finding).join("") || "<p class='hint'>Keine.</p>"}</div>
+    <div class="card"><details><summary>${passed.length} Prüfungen bestanden</summary>${passed.map(finding).join("")}</details></div>
+    <div class="card"><details><summary>Was die KI gesehen hat (${r.replaced} Werte lokal ersetzt)</summary><pre>${redacted}</pre></details></div>`;
+}
+
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const body = new FormData();
+  body.append("file", $("file").files[0]);
+  body.append("name", $("name").value);
+  body.append("web", $("web").checked);
+  $("go").disabled = true; $("result").innerHTML = ""; $("progress").hidden = false;
+  const timer = animateSteps($("web").checked);
+  try {
+    const res = await fetch("/api/check", {method: "POST", body});
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || res.statusText);
+    render(data);
+  } catch (err) {
+    $("result").innerHTML = `<div class="card error">Fehler: ${esc(err.message)}</div>`;
+  } finally {
+    clearInterval(timer); $("progress").hidden = true; $("go").disabled = false;
+  }
+});
+</script>
+</body>
+</html>

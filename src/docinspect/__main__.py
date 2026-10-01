@@ -21,7 +21,14 @@ def main() -> int:
     check.add_argument("--offline", action="store_true", help="ohne Arbeitgeber-Websuche")
     check.add_argument("--show-redacted", action="store_true",
                        help="nur anzeigen, was an das Modell ginge (kein Cloud-Aufruf)")
+    serve = sub.add_parser("serve", help="lokale Web-Oberfläche starten (http://127.0.0.1:8317)")
+    serve.add_argument("--port", type=int, default=8317)
     args = parser.parse_args()
+
+    if args.cmd == "serve":
+        from .web import serve as run_server
+        run_server(args.port)
+        return 0
 
     if args.show_redacted:
         redacted = pseudonymize(pdf_text(args.pdf), args.name)

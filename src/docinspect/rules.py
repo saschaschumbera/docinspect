@@ -20,7 +20,7 @@ def _cents(x: Decimal) -> Decimal:
 
 
 def _eur(x: Decimal) -> str:
-    return f"{x:.2f} €"
+    return f"{x:,.2f} €".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
 def _pct(x: Decimal) -> str:
