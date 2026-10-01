@@ -21,6 +21,13 @@ from docinspect.extract import ExtractionError, extract_raw  # noqa: E402
 SAMPLES = ROOT / "data" / "samples"
 CACHE = ROOT / "data" / "extracted_samples"
 SKIP = {"datev_muster_2026.pdf"}  # Sammeldokument; Abrechnungsseiten liegen als datev_2026_lngn16_*.pdf vor
+# Name der Person, wie ihn die Bank aus dem Antrag kennt (für die Pseudonymisierung).
+NAMES = {
+    "abacuslohn": "Marlene Meier", "datev_2026_lngn16_a": "Robert-Muster Wichtig",
+    "datev_2026_lngn16_b": "Melanie-Muster Sommer", "haufe_2017": "Andreas Angestellter",
+    "kanzlei_baunach": "Irene Mustermeister", "logn15_einmalbezug": "Max Mustermann",
+    "powerlohn": "Max Mustermann", "snk_logn10": "Max Muster", "diepa_2025": "Erika Mustermann",
+}
 
 
 def first_page(path: Path) -> Path:
@@ -47,7 +54,7 @@ def main() -> None:
             raw = json.loads(cache.read_text(encoding="utf-8"))
         else:
             try:
-                raw = extract_raw(page)
+                raw = extract_raw(page, [NAMES.get(pdf.stem, "")])
             except ExtractionError as e:
                 out += [f"## {pdf.stem} — keine automatische Prüfung", "", f"- {e}", ""]
                 continue

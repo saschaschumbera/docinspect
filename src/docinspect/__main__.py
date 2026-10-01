@@ -4,6 +4,8 @@ import argparse
 import sys
 
 from .engine import inspect_pdf
+from .extract import pdf_text
+from .pseudonymize import pseudonymize
 
 LABEL = {"GREEN": "GRÜN — unauffällig", "YELLOW": "GELB — manuell prüfen", "RED": "ROT — Manipulation/Fehler"}
 
@@ -14,10 +16,20 @@ def main() -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
     check = sub.add_parser("check", help="Gehaltsabrechnung (PDF) prüfen")
     check.add_argument("pdf")
+    check.add_argument("--name", action="append", required=True,
+                       help="Name der Person laut Antrag (wird vor der Cloud-Verarbeitung entfernt; mehrfach möglich)")
     check.add_argument("--offline", action="store_true", help="ohne Arbeitgeber-Websuche")
+    check.add_argument("--show-redacted", action="store_true",
+                       help="nur anzeigen, was an das Modell ginge (kein Cloud-Aufruf)")
     args = parser.parse_args()
 
-    _, report = inspect_pdf(args.pdf, web=not args.offline)
+    if args.show_redacted:
+        redacted = pseudonymize(pdf_text(args.pdf), args.name)
+        print(redacted.text)
+        print(f"\n— {len(redacted.mapping)} Werte lokal ersetzt, Zuordnung verlässt den Rechner nicht.")
+        return 0
+
+    _, report = inspect_pdf(args.pdf, args.name, web=not args.offline)
     print(f"Urteil: {LABEL[report.verdict]}\n")
     for f in sorted(report.findings, key=lambda f: (f.passed, f.severity != "hard")):
         if f.severity == "info" and f.passed:

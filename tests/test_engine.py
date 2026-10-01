@@ -1,6 +1,12 @@
+import shutil
 from random import Random
 
+import fitz
+import pytest
+
 from docinspect.engine import check_extracted
+from docinspect.extract import pdf_text
+from docinspect.synth.manipulate import brutto_only
 from docinspect.synth.calc import build, make_spec
 from docinspect.synth.render import de_amount, render
 
@@ -45,3 +51,30 @@ def test_misread_value_never_causes_red(tmp_path):
     assert report.verdict == "YELLOW"
     assert failed["ARITH_NETTO"].severity == "soft" and "nicht belegtem Wert" in failed["ARITH_NETTO"].message
     assert "EXTRAKT_BELEGT" in failed
+
+
+def _rasterize(src, dst):
+    """Digitales PDF → reines Bild-PDF (wie ein Scan)."""
+    with fitz.open(src) as doc:
+        out = fitz.open()
+        for page in doc:
+            pix = page.get_pixmap(dpi=200)
+            new = out.new_page(width=page.rect.width, height=page.rect.height)
+            new.insert_image(new.rect, pixmap=pix)
+        out.save(dst)
+
+
+@pytest.mark.skipif(shutil.which("tesseract") is None, reason="Tesseract nicht installiert")
+def test_scan_is_read_by_ocr_and_never_red(tmp_path):
+    spec = make_spec(Random(11), "standard")
+    p = brutto_only(spec, Random(1))  # Arithmetik im Dokument selbst falsch
+    digital, scan = tmp_path / "digital.pdf", tmp_path / "scan.pdf"
+    render(p, digital, "modern")
+    _rasterize(digital, scan)
+
+    assert de_amount(p.brutto) in pdf_text(scan)  # OCR liest den Wert
+    _, report = check_extracted(_raw_from(p), scan)
+    failed = {f.rule_id: f for f in report.failed}
+    assert report.verdict == "YELLOW"
+    assert failed["ARITH_NETTO"].severity == "soft" and "OCR" in failed["ARITH_NETTO"].message
+    assert any(f.rule_id == "PDF_SCAN" for f in report.findings)

@@ -29,7 +29,7 @@ def _extract_cached(meta: dict) -> dict | None:
     if path.exists():
         return json.loads(path.read_text(encoding="utf-8"))
     try:
-        raw = extract_raw(DATA / f"{meta['id']}.pdf")
+        raw = extract_raw(DATA / f"{meta['id']}.pdf", [meta["visible"]["employee_name"]])
     except ExtractionError as e:
         print(f"  {meta['id']}: {e}", file=sys.stderr)
         return None

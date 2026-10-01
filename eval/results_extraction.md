@@ -4,15 +4,19 @@
 
 ## Extraktion
 
-- Felder korrekt: **1820/1820** (100.0%)
-- Dokumente vollständig korrekt: **65/65**
+- Felder korrekt: **1815/1820** (99.7%)
+- Dokumente vollständig korrekt: **64/65**
+
+Abweichungen:
+
+- `032_overlay_edit`: birth_date: None ≠ 1981-04-02; sv_nummer: None ≠ 53020481B839; steuer_id: None ≠ 91780578036; issue_date: None ≠ 2026-08-27; entry_date: None ≠ 2016-06-01
 
 ## Erkennung
 
 | Typ | n | ROT | GELB | GRÜN | erkannt | ausgelöste Regeln |
 |---|---|---|---|---|---|---|
 | genuine | 30 | 0 | 1 | 29 | – | YTD_AVG ×1 |
-| overlay_edit | 5 | 5 | 0 | 0 | 5/5 | YTD_AVG ×5, PDF_VERDECKT ×5, PDF_SCHRIFT ×5, SV_RV ×4, SV_AV ×4, PDF_NACHTRAG ×4 |
+| overlay_edit | 5 | 5 | 0 | 0 | 5/5 | YTD_AVG ×5, PDF_VERDECKT ×5, PDF_SCHRIFT ×5, SV_RV ×4, SV_AV ×4, PDF_NACHTRAG ×4, ID_STEUER ×1, ID_SV ×1 |
 | brutto_only | 5 | 5 | 0 | 0 | 5/5 | ARITH_NETTO ×5, YTD_AVG ×5, SV_RV ×5, SV_AV ×5, SV_KV ×3, SV_PV ×3 |
 | brutto_netto | 5 | 5 | 0 | 0 | 5/5 | YTD_AVG ×5, SV_RV ×5, SV_AV ×5, SV_PV ×3, SV_KV ×2 |
 | ytd_stale | 5 | 0 | 5 | 0 | 5/5 | YTD_AVG ×5 |

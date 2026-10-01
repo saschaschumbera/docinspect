@@ -51,7 +51,21 @@ def _spans(page: fitz.Page) -> list[tuple[dict, bool]]:
     return out
 
 
-def visible_text(doc: fitz.Document) -> str:
+def lines_from_words(words: list[tuple]) -> str:
+    """Wörter (x0, y0, x1, y1, text, …) nach Lage zu Zeilen ordnen statt nach Textblock:
+    Ein nachträglich eingefügter Wert steht in einem eigenen Block, gehört optisch aber
+    in die Zeile daneben."""
+    items = sorted(((w[1] + w[3]) / 2, w[0], w[4]) for w in words)
+    lines: list[list[tuple[float, float, str]]] = []
+    for w in items:
+        if lines and abs(w[0] - lines[-1][0][0]) <= 3:
+            lines[-1].append(w)
+        else:
+            lines.append([w])
+    return "\n".join(" ".join(t for _, _, t in sorted(line, key=lambda w: w[1])) for line in lines)
+
+
+def page_visible_text(page: fitz.Page) -> str:
     """Text, wie ihn ein Mensch sieht.
 
     Nutzt MuPDFs Worterkennung (setzt Leerzeichen auch bei einzeln positionierten
@@ -59,24 +73,14 @@ def visible_text(doc: fitz.Document) -> str:
     gehören. Der darübergeschriebene neue Wert bleibt erhalten, weil er nicht Teil
     des verdeckten Textes ist.
     """
-    pages = []
-    for page in doc:
-        hidden = [(fitz.Rect(span["bbox"]), _span_text(span)) for span, covered in _spans(page) if covered]
-        words = []
-        for x0, y0, x1, y1, word, *_ in page.get_text("words"):
-            rect = fitz.Rect(x0, y0, x1, y1)
-            if not any(word in text and _overlap_ratio(rect, r) > 0.5 for r, text in hidden):
-                words.append(((y0 + y1) / 2, x0, word))
-        # Zeilen nach Lage statt nach Textblock: Ein nachträglich eingefügter Wert
-        # steht in einem eigenen Block, gehört optisch aber in die Zeile daneben.
-        lines: list[list[tuple[float, float, str]]] = []
-        for w in sorted(words):
-            if lines and abs(w[0] - lines[-1][0][0]) <= 3:
-                lines[-1].append(w)
-            else:
-                lines.append([w])
-        pages.append("\n".join(" ".join(t for _, _, t in sorted(line, key=lambda w: w[1])) for line in lines))
-    return "\n".join(pages)
+    hidden = [(fitz.Rect(span["bbox"]), _span_text(span)) for span, covered in _spans(page) if covered]
+    words = [w for w in page.get_text("words")
+             if not any(w[4] in text and _overlap_ratio(fitz.Rect(w[:4]), r) > 0.5 for r, text in hidden)]
+    return lines_from_words(words)
+
+
+def visible_text(doc: fitz.Document) -> str:
+    return "\n".join(page_visible_text(page) for page in doc)
 
 
 def covered_text(doc: fitz.Document) -> Finding:
