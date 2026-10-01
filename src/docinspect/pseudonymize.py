@@ -30,15 +30,17 @@ _PATTERNS = [
     ("SVNR", re.compile(r"\b\d{2}\s?\d{6}\s?[A-Z]\s?\d{3}\b")),
     ("STEUERID", re.compile(r"\b(?:\d{11}|\d{2} \d{3} \d{3} \d{3})\b")),  # nur amtliche Schreibweisen
     ("DATUM", re.compile(r"\b\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2})\b")),
-    # "Hafenweg 14", "Virnsberger Str. 63" — aber nicht "Stellplatz 40,00"
-    ("ADRESSE", re.compile(r"\b[A-ZÄÖÜ][\wäöüß.\-]*?\s?(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)"
-                           r"\s*\d+[a-z]?(?:\s?-\s?\d+)?\b" + _NOT_AN_AMOUNT, re.I)),
+    # "Hafenweg 14", "Virnsberger Str. 63" — aber nicht "Stellplatz 40,00" oder DATEV "Stellplatz 4000"
+    ("ADRESSE", re.compile(r"\b(?![\wäöüß]*(?:stellplatz|parkplatz|arbeitsplatz|arbeitsweg|heimweg)\b)"
+                           r"[A-ZÄÖÜ][\wäöüß.\-]*?\s?(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)"
+                           r"\s*\d{1,4}[a-z]?(?:\s?-\s?\d{1,4})?\b" + _NOT_AN_AMOUNT, re.I)),
     # Konfession (Kirchensteuermerkmal) — besondere Kategorie nach Art. 9 DSGVO
     ("KONF", re.compile(r"\b(?:rk|ev|ak|lt|rf|fa|fb|fg|fm|fr|fs|ib|ih|il|is|iw|jd|jh|römisch-katholisch|"
                         r"katholisch|evangelisch|altkatholisch|freireligiös|israelitisch|jüdisch)\b", re.I)),
 ]
 # Kontonummer/BLZ: nur die Zahl hinter der Beschriftung ersetzen
-_KONTO = re.compile(r"\b(Kontonummer|Kontonr\.?|Konto|Kto\.?|Bankleitzahl|BLZ)([:\s.\-]*)(\d{5,10})\b" + _NOT_AN_AMOUNT)
+_KONTO = re.compile(r"\b(Konto(?:nummer|[\s.\-]*nr\.?)?|Kto(?:[\s.\-]*nr)?\.?|Bankleitzahl|BLZ)"
+                    r"([:\s.\-]*)(\d{5,10})\b" + _NOT_AN_AMOUNT, re.I)
 
 
 def _label(kind: str, value: str) -> str:
@@ -99,7 +101,9 @@ def _name_parts(names: list[str]) -> list[str]:
 
 
 def _name_regex(part: str) -> re.Pattern:
-    return re.compile(rf"(?<!\w){re.escape(part)}(?!\w)", re.I)
+    # Zweibuchstabige Teile ("An", "Li") nur in genau dieser Schreibweise — sonst träfen sie
+    # Fachkürzel wie "KV-AN" oder "AN-Anteil" und das Modell verlöre die AN/AG-Unterscheidung.
+    return re.compile(rf"(?<!\w){re.escape(part)}(?!\w)", 0 if len(part) <= 2 else re.I)
 
 
 def mentions_name(text: str, names: list[str]) -> bool:

@@ -15,9 +15,9 @@ import fitz
 from pydantic import ValidationError
 
 from .codex import CodexError, run_codex
-from .forensics import lines_from_words, page_visible_text
+from .forensics import is_scan, lines_from_words, page_visible_text
 from .models import Finding, Payslip
-from .pseudonymize import PseudonymizationError, pseudonymize
+from .pseudonymize import Pseudonymized, PseudonymizationError, pseudonymize
 
 # Werte werden wörtlich übernommen (z. B. "6.225,00", "24.02.1999") und erst im Code
 # umgerechnet: Das Modell rechnet nicht um, und jeder Wert bleibt im Text belegbar.
@@ -74,14 +74,6 @@ class ExtractionError(RuntimeError):
     pass
 
 
-_HAS_AMOUNT = re.compile(r"\d,\d{2}\b|\d{4,}")
-
-
-def is_scan(page: fitz.Page, text: str) -> bool:
-    """Bild-PDF: kaum Beträge in der Textebene, aber ein Bild auf der Seite."""
-    return len(_HAS_AMOUNT.findall(text)) < 5 and bool(page.get_images())
-
-
 def pdf_text(path: str | Path) -> str:
     """Sichtbarer Text: weiß überdeckte Originalwerte gehen nicht an die Extraktion; Scans per OCR (Tesseract)."""
     pages = []
@@ -130,20 +122,30 @@ def looks_like_payslip(text: str) -> bool:
     return sum(term in lower for term in _PAYSLIP_TERMS) >= 3
 
 
-def extract_raw(path: str | Path, names: list[str], timeout: int = 240) -> dict:
-    """Extraktion mit lokaler Pseudonymisierung: an das Modell gehen nur Platzhalter."""
-    text = pdf_text(path)
+def redact_for_ai(text: str, names: list[str]) -> Pseudonymized:
+    """Alle Schranken vor dem Cloud-Aufruf: Ist es eine Abrechnung? Richtet sich das Dokument an eine
+    KI (Prompt-Injection)? Lässt es sich vollständig pseudonymisieren? Sonst: nichts versenden."""
     if not looks_like_payslip(text):
         raise ExtractionError("Dokument enthält keine erkennbare Gehaltsabrechnung — nichts versendet")
+    if not injection_finding(text).passed:
+        raise ExtractionError("Dokument enthält Anweisungen an eine KI — nicht an die KI gegeben")
     try:
-        redacted = pseudonymize(text, names)
+        return pseudonymize(text, names)
     except PseudonymizationError as e:
         raise ExtractionError(f"Keine Cloud-Verarbeitung: {e}") from e
+
+
+def extract_from_redacted(redacted: Pseudonymized, timeout: int = 240) -> dict:
+    """KI-Extraktion auf dem pseudonymisierten Text; Platzhalter werden danach zurückübersetzt."""
     try:
         raw = run_codex(PROMPT, SCHEMA, stdin=redacted.text, timeout=timeout)
     except CodexError as e:
         raise ExtractionError(str(e)) from e
     return redacted.restore(raw)
+
+
+def extract_raw(path: str | Path, names: list[str], timeout: int = 240) -> dict:
+    return extract_from_redacted(redact_for_ai(pdf_text(path), names), timeout)
 
 
 _AMOUNT_TOKEN = re.compile(r"-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}-?")
@@ -171,6 +173,9 @@ def de_date(s: str) -> date:
     try:
         if m := re.fullmatch(r"(\d{1,2})\.(\d{1,2})\.(\d{4})", s):
             return date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+        if m := re.fullmatch(r"(\d{1,2})\.(\d{1,2})\.(\d{2})", s):  # TT.MM.JJ (kommt über Platzhalter zurück)
+            yy = int(m.group(3))
+            return date(yy + (2000 if yy <= date.today().year % 100 else 1900), int(m.group(2)), int(m.group(1)))
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
             return date.fromisoformat(s)
         if re.fullmatch(r"\d{8}", s):

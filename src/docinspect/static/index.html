@@ -132,7 +132,8 @@ function render(r) {
       <div><span>Brutto</span><b>${eur(p.brutto)}</b></div>
       <div><span>Netto</span><b>${eur(p.netto)}</b></div>
       <div><span>Auszahlung</span><b>${eur(p.auszahlung)}</b></div></div>` : "";
-  const redacted = esc(r.redacted_text).replace(/\[[A-Z]+_\d+\]/g, (m) => `<span class="ph">${m}</span>`);
+  const redacted = r.redacted_text == null ? "Es wurde nichts an die KI gesendet."
+    : esc(r.redacted_text).replace(/\[[A-Z]+_\d+\]/g, (m) => `<span class="ph">${m}</span>`);
   $("result").innerHTML = `
     <div class="verdict v-${r.verdict}">${title}<small>${text}</small></div>
     ${facts}

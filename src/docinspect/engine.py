@@ -1,16 +1,14 @@
 from pathlib import Path
 
-from .employer import check_employer
-from .pseudonymize import mentions_name
 import fitz
 
-from .extract import (ExtractionError, extract_raw, injection_finding, is_scan, pdf_text, to_payslip,
-                      unverified, verify)
-from .forensics import page_visible_text
-from .forensics import analyze_pdf
+from .employer import check_employer
+from .extract import (ExtractionError, extract_from_redacted, injection_finding, pdf_text, redact_for_ai,
+                      to_payslip, unverified, verify)
+from .forensics import analyze_pdf, is_scan, page_visible_text
 from .models import Finding, Payslip, Report
+from .pseudonymize import mentions_name
 from .rules import check_fields
-
 
 # Welche ausgelesenen Felder ein harter Befund voraussetzt. Ist eines davon nicht im
 # Dokument belegt, könnte der Befund ein Lesefehler der KI sein → nur GELB.
@@ -50,11 +48,20 @@ def verdict(findings: list[Finding]) -> str:
     return "GREEN"
 
 
+def _report(findings: list[Finding], sent_to_ai: str | None = None) -> Report:
+    return Report(verdict=verdict(findings), findings=findings, sent_to_ai=sent_to_ai)
+
+
+def _manual(reason: str) -> Finding:
+    return Finding(rule_id="EXTRAKTION", severity="soft", passed=False,
+                   message=f"Automatische Prüfung nicht möglich, manuell prüfen: {reason}")
+
+
 def check(payslip: Payslip, pdf_path: str | Path | None = None) -> Report:
     findings = check_fields(payslip)
     if pdf_path is not None:
         findings += analyze_pdf(pdf_path)
-    return Report(verdict=verdict(findings), findings=findings)
+    return _report(findings)
 
 
 def _scan_finding(pdf_path: str | Path) -> list[Finding]:
@@ -69,43 +76,49 @@ def _scan_finding(pdf_path: str | Path) -> list[Finding]:
                     message="Bild-PDF per OCR gelesen: PDF-Forensik greift nicht, Werte wurden gegen den OCR-Text belegt")]
 
 
-def check_extracted(raw: dict, pdf_path: str | Path) -> tuple[Payslip | None, Report]:
-    """Regeln + Belegprüfung + Forensik auf bereits extrahierten Rohwerten."""
+def check_extracted(raw: dict, pdf_path: str | Path, text: str | None = None) -> tuple[Payslip | None, Report]:
+    """Regeln + Belegprüfung + Forensik auf bereits extrahierten Rohwerten.
+    text: bereits gelesener Dokumenttext (spart erneutes Lesen bzw. OCR)."""
+    text = pdf_text(pdf_path) if text is None else text
     scan = _scan_finding(pdf_path)
-    findings = analyze_pdf(pdf_path) + scan
+    findings = analyze_pdf(pdf_path) + scan + [injection_finding(text)]
     try:
         payslip = to_payslip(raw)
     except ExtractionError as e:
-        findings.append(Finding(rule_id="EXTRAKTION", severity="soft", passed=False,
-                                message=f"Automatische Prüfung nicht möglich, manuell prüfen: {e}"))
-        return None, Report(verdict=verdict(findings), findings=findings)
-    text = pdf_text(pdf_path)
+        return None, _report(findings + [_manual(str(e))])
     rule_findings = _downgrade(check_fields(payslip), set(unverified(raw, text)), scan=bool(scan))
-    findings = rule_findings + verify(raw, text) + [injection_finding(text)] + findings
-    return payslip, Report(verdict=verdict(findings), findings=findings)
+    return payslip, _report(rule_findings + verify(raw, text) + findings)
 
 
 def inspect_pdf(pdf_path: str | Path, names: list[str], web: bool = True) -> tuple[Payslip | None, Report]:
-    """Gesamter Ablauf: Pseudonymisierung → KI-Extraktion → Belegprüfung → Regeln → Forensik → Arbeitgeber (web).
+    """Gesamter Ablauf: Text lesen → Gates (Abrechnung? Anweisungen an eine KI?) → Pseudonymisierung →
+    KI-Extraktion → Belegprüfung → Regeln → Forensik → Arbeitgeber (web).
 
-    names: Name der Person laut Antrag — wird vor jeder Cloud-Verarbeitung aus dem Text entfernt.
+    names: Name der Person laut Antrag — wird vor der KI-Extraktion aus dem Text entfernt.
+    Report.sent_to_ai enthält genau den Text, der an das Modell ging (None = nichts versendet).
     """
+    forensics = analyze_pdf(pdf_path)
     try:
-        raw = extract_raw(pdf_path, names)
+        text = pdf_text(pdf_path)
     except ExtractionError as e:
-        findings = analyze_pdf(pdf_path) + [Finding(rule_id="EXTRAKTION", severity="soft", passed=False,
-                                                    message=f"Automatische Prüfung nicht möglich, manuell prüfen: {e}")]
-        return None, Report(verdict=verdict(findings), findings=findings)
-    payslip, report = check_extracted(raw, pdf_path)
+        return None, _report(forensics + [_manual(str(e))])
+
+    try:
+        redacted = redact_for_ai(text, names)
+        raw = extract_from_redacted(redacted)
+    except ExtractionError as e:
+        return None, _report(forensics + _scan_finding(pdf_path) + [injection_finding(text), _manual(str(e))])
+
+    payslip, report = check_extracted(raw, pdf_path, text)
+    findings = report.findings
     if web and payslip is not None and payslip.employer_name:
         employer = f"{payslip.employer_name} {payslip.employer_address}"
         if mentions_name(employer, names):
             # Einzelunternehmen tragen oft den Namen der Person — der ginge sonst im Klartext an die Websuche.
-            extra = [Finding(rule_id="AG_EXISTENZ", severity="soft", passed=False,
-                             message="Arbeitgeber-Recherche ausgelassen: Firmenname oder -anschrift enthält den Namen "
-                                     "der Person (Einzelunternehmen?) — manuell prüfen")]
+            findings = findings + [Finding(
+                rule_id="AG_EXISTENZ", severity="soft", passed=False,
+                message="Arbeitgeber-Recherche ausgelassen: Firmenname oder -anschrift enthält den Namen "
+                        "der Person (Einzelunternehmen?) — manuell prüfen")]
         else:
-            extra = check_employer(payslip.employer_name, payslip.employer_address)
-        findings = report.findings + extra
-        report = Report(verdict=verdict(findings), findings=findings)
-    return payslip, report
+            findings = findings + check_employer(payslip.employer_name, payslip.employer_address)
+    return payslip, _report(findings, sent_to_ai=redacted.text)

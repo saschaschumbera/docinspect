@@ -98,7 +98,7 @@ def test_employer_search_skipped_when_it_contains_the_persons_name(monkeypatch, 
     p = build(spec).model_copy(update={"employer_name": "Erika Mustermann Friseursalon e.K."})
     pdf = tmp_path / "a.pdf"
     render(p, pdf, "modern", spec.lines)
-    monkeypatch.setattr(engine, "extract_raw", lambda path, names: _raw_from(p))
+    monkeypatch.setattr(engine, "extract_from_redacted", lambda redacted: _raw_from(p))
     called = []
     monkeypatch.setattr(engine, "check_employer", lambda *a: called.append(a) or [])
     _, report = engine.inspect_pdf(pdf, ["Erika Mustermann"], web=True)

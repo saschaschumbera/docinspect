@@ -57,6 +57,7 @@ class Finding(BaseModel):
 class Report(BaseModel):
     verdict: Literal["GREEN", "YELLOW", "RED"]
     findings: list[Finding]
+    sent_to_ai: str | None = None  # genau der Text, der an das Modell ging; None = nichts versendet
 
     @property
     def failed(self) -> list[Finding]:

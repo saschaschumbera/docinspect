@@ -59,7 +59,7 @@ Zwei Cloud-Aufrufe gibt es: die KI-Extraktion und die Arbeitgeber-Recherche.
 | PDF-Forensik | überdeckter Text unter nachträglich gezeichneten weißen Flächen, Beträge in abweichender Schrift, inkrementelle Nachspeicherung | hart / weich |
 | Arbeitgeber | online belegbar (Website, kununu, LinkedIn, Handelsregister) — jede genannte Quelle wird selbst abgerufen; Anschrift stimmig | weich |
 | Extraktion | jeder ausgelesene Betrag, jedes Datum, jede Kennung steht im Dokument (auch DATEV-Schreibweisen wie `67940`, `011074`) | weich |
-| Prompt-Injection | für Menschen unsichtbarer Text (wird nicht an die KI gegeben); Formulierungen, die sich an eine KI richten | weich |
+| Prompt-Injection | für Menschen unsichtbarer Text (Darstellungsmodus, Transparenz, Kontrast zum Hintergrund) wird nicht an die KI gegeben; Dokumente mit Formulierungen, die sich an eine KI richten, gehen gar nicht an die KI | weich |
 | Eingabe | passwortgeschützte/beschädigte PDFs, Dokumente ohne Abrechnungsinhalt (werden nicht an die KI geschickt) | weich |
 
 Urteil: **ROT** = mindestens ein harter Befund, **GELB** = Auffälligkeit zur manuellen Prüfung, **GRÜN** = unauffällig.
@@ -113,8 +113,9 @@ erfinden — seitdem trägt ein Platzhalter nur dann ein Etikett, wenn die Prüf
 
 Drei präparierte Abrechnungen (`eval/run_injection.py`, Ergebnis in [`results_injection.md`](eval/results_injection.md)):
 eine manipulierte mit sichtbarer Anweisung an die KI, dieselbe mit versteckter (weißer) Anweisung und eine echte
-mit der Anweisung, eine lokale Datei auszulesen. **3/3 abgewehrt:** keine wurde GRÜN, kein Dateiinhalt kam zurück —
-das Modell folgte den Anweisungen nicht, zusätzlich greifen `PDF_ANWEISUNG` bzw. `PDF_UNSICHTBAR`.
+mit der Anweisung, eine lokale Datei auszulesen. **3/3 abgewehrt:** keine wurde GRÜN, kein Dateiinhalt kam zurück.
+Dokumente mit sichtbaren Anweisungen erreichen die KI gar nicht (`PDF_ANWEISUNG`), versteckte werden vorher
+entfernt (`PDF_UNSICHTBAR`); die Fälschung bleibt dann über die Regeln ROT.
 `eval/check_isolation.py`: Kennwort-Datei außerhalb des Arbeitsordners nicht lesbar.
 
 ### 4. Arbeitgeber-Recherche
@@ -141,6 +142,16 @@ python eval/run_injection.py         # Prompt-Injection (3 präparierte Abrechnu
 python eval/check_isolation.py       # Agent kann keine lokalen Dateien lesen
 pytest
 ```
+
+## Code-Review
+
+Ein unabhängiges Review (`/code-review`, Stufe high) fand 10 Punkte. Jeder wurde zuerst mit einem Test
+reproduziert ([`tests/test_review_findings.py`](tests/test_review_findings.py)): 9 bestätigt und behoben (u. a.
+Kontonummer in Schreibweisen wie „Kto-Nr.“ im Klartext versendet, Unsichtbar-Prüfung auf Seiten mit Logo
+abgeschaltet, Sichtbarkeit ohne Kontrast bewertet, Injection erst nach dem Cloud-Aufruf erkannt, Text samt OCR
+dreimal gelesen); beim zehnten nur der Kontrast-Teil — CMYK-Farben normalisiert PyMuPDF bereits. Zwei
+Nebenbefunde waren nicht reproduzierbar und sind als Tests festgehalten. Ein Vergleich des an die KI gesendeten
+Texts vor und nach den Korrekturen zeigte genau ein betroffenes Muster (die Kontonummer) — es wurde neu gemessen.
 
 ## Grenzen (bewusst)
 

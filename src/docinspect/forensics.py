@@ -14,7 +14,9 @@ import fitz
 from .models import Finding
 
 _AMOUNT_RE = re.compile(r"^-?\d{1,3}(\.\d{3})*,\d{2}$")
+_HAS_AMOUNT = re.compile(r"\d,\d{2}\b|\d{4,}")
 _WHITE = 0.95
+_MIN_CONTRAST = 0.15  # Helligkeitsabstand Text ↔ Hintergrund, darunter für Menschen praktisch unsichtbar
 
 
 def _family(font: str) -> str:
@@ -35,28 +37,46 @@ def _overlap_ratio(a: fitz.Rect, b: fitz.Rect) -> float:
     return inter.get_area() / a.get_area()
 
 
+def _luminance(color) -> float:
+    """Helligkeit 0 (schwarz) … 1 (weiß) aus Grau, RGB oder CMYK."""
+    if not color:
+        return 0.0
+    if len(color) == 1:
+        return float(color[0])
+    if len(color) == 4:  # CMYK → RGB (PyMuPDF liefert meist schon RGB)
+        c, m, y, k = color
+        color = ((1 - c) * (1 - k), (1 - m) * (1 - k), (1 - y) * (1 - k))
+    r, g, b = color[:3]
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
 def _is_white(color) -> bool:
-    return bool(color) and all(c >= _WHITE for c in color[:3])
+    return bool(color) and _luminance(color) >= _WHITE
+
+
+def is_scan(page: fitz.Page, text: str) -> bool:
+    """Bild-PDF: kaum Beträge in der sichtbaren Textebene, aber ein Bild auf der Seite."""
+    return len(_HAS_AMOUNT.findall(text)) < 5 and bool(page.get_images())
 
 
 def _spans(page: fitz.Page) -> list[tuple[dict, bool, bool]]:
     """Alle Textspans der Seite mit zwei Markierungen:
     covered   — später von einer weißen Fläche überdeckt (Wert "überklebt")
-    invisible — für Menschen unsichtbar: Darstellungsmodus 3, transparent, winzig oder weiße
-                Schrift ohne farbigen Hintergrund. Versteckter Text könnte Anweisungen an die KI
-                oder erfundene Werte enthalten, die sonst sogar die Belegprüfung bestünden."""
+    invisible — für Menschen unsichtbar: Darstellungsmodus 3, transparent, winzig oder kaum Kontrast
+                zum Hintergrund (oberste Fläche darunter, sonst weißes Papier). Versteckter Text könnte
+                Anweisungen an die KI oder erfundene Werte enthalten, die sonst die Belegprüfung bestünden."""
     fills = [d for d in page.get_drawings() if d.get("fill") and "f" in (d.get("type") or "")]
     white_fills = [d for d in fills if _is_white(d["fill"])]
-    colored_fills = [d for d in fills if not _is_white(d["fill"])]
     out = []
     for span in page.get_texttrace():
         if not _span_text(span):
             continue
         rect = fitz.Rect(span["bbox"])
         covered = any(d["seqno"] > span["seqno"] and _overlap_ratio(rect, d["rect"]) > 0.5 for d in white_fills)
-        on_color = any(d["seqno"] < span["seqno"] and _overlap_ratio(rect, d["rect"]) > 0.5 for d in colored_fills)
+        below = [d for d in fills if d["seqno"] < span["seqno"] and _overlap_ratio(rect, d["rect"]) > 0.5]
+        background = _luminance(max(below, key=lambda d: d["seqno"])["fill"]) if below else 1.0
         invisible = (span["type"] == 3 or span.get("opacity", 1) < 0.05 or span["size"] < 1
-                     or (_is_white(span["color"]) and not on_color))
+                     or abs(_luminance(span["color"]) - background) < _MIN_CONTRAST)
         out.append((span, covered, invisible))
     return out
 
@@ -96,7 +116,8 @@ def visible_text(doc: fitz.Document) -> str:
 
 def invisible_text(doc: fitz.Document) -> Finding:
     # Gescannte Seiten tragen oft eine unsichtbare OCR-Textebene über dem Bild — dort normal.
-    hidden = [_span_text(span) for page in doc if not page.get_images()
+    # Ein Bild allein (Firmenlogo) macht eine Seite aber nicht zum Scan.
+    hidden = [_span_text(span) for page in doc if not is_scan(page, page_visible_text(page))
               for span, _, invisible in _spans(page) if invisible]
     return Finding(
         rule_id="PDF_UNSICHTBAR", severity="soft", passed=not hidden,

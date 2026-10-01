@@ -4,8 +4,7 @@ import argparse
 import sys
 
 from .engine import inspect_pdf
-from .extract import pdf_text
-from .pseudonymize import pseudonymize
+from .extract import ExtractionError, pdf_text, redact_for_ai
 
 LABEL = {"GREEN": "GRÜN — unauffällig", "YELLOW": "GELB — manuell prüfen", "RED": "ROT — Manipulation/Fehler"}
 
@@ -31,7 +30,11 @@ def main() -> int:
         return 0
 
     if args.show_redacted:
-        redacted = pseudonymize(pdf_text(args.pdf), args.name)
+        try:
+            redacted = redact_for_ai(pdf_text(args.pdf), args.name)
+        except ExtractionError as e:
+            print(f"Nichts würde versendet: {e}")
+            return 1
         print(redacted.text)
         print(f"\n— {len(redacted.mapping)} Werte lokal ersetzt, Zuordnung verlässt den Rechner nicht.")
         return 0

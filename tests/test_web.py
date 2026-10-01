@@ -6,7 +6,6 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
 from docinspect import web  # noqa: E402
-from docinspect.engine import check  # noqa: E402
 from docinspect.synth.calc import build, make_spec  # noqa: E402
 from docinspect.synth.render import render  # noqa: E402
 
@@ -20,18 +19,30 @@ def pdf(tmp_path):
     return p, path
 
 
-def test_report_and_redacted_text(monkeypatch, pdf):
+def test_shows_exactly_what_was_sent(monkeypatch, pdf):
     payslip, path = pdf
-    monkeypatch.setattr(web, "inspect_pdf", lambda p, names, web: (payslip, check(payslip, p)))
+    sent = []
+    monkeypatch.setattr("docinspect.engine.extract_from_redacted", lambda redacted: sent.append(redacted.text) or {})
     client = TestClient(web.app)
     res = client.post("/api/check", files={"file": ("a.pdf", path.read_bytes(), "application/pdf")},
                       data={"name": payslip.employee_name, "web": "false"})
     assert res.status_code == 200
     body = res.json()
-    assert body["verdict"] == "GREEN"
+    assert body["redacted_text"] == sent[0]          # angezeigt wird genau das, was die KI bekam
     assert body["replaced"] > 0
     for part in payslip.employee_name.split():
-        assert part not in body["redacted_text"]  # angezeigt wird genau das, was die KI sieht
+        assert part not in body["redacted_text"]
+
+
+def test_shows_nothing_when_nothing_was_sent(monkeypatch, tmp_path):
+    import fitz
+    letter = tmp_path / "letter.pdf"
+    doc = fitz.open()
+    doc.new_page().insert_text((72, 72), "Sehr geehrte Damen und Herren")
+    doc.save(letter)
+    res = TestClient(web.app).post("/api/check", files={"file": ("l.pdf", letter.read_bytes(), "application/pdf")},
+                                   data={"name": "Erika Mustermann", "web": "false"})
+    assert res.json()["redacted_text"] is None
 
 
 def test_rejects_non_pdf():

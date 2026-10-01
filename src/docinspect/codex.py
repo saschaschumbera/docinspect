@@ -41,7 +41,7 @@ def run_codex(prompt: str, schema: dict, stdin: str = "", search: bool = False, 
         # Modell fest vorgeben: Ohne Nutzerkonfiguration wählt Codex sein jeweiliges Standardmodell —
         # Eval-Ergebnisse wären dann nicht reproduzierbar (beobachtet: Wechsel auf ein neueres Modell,
         # das Beträge wieder umformatierte). Alle Eval-Zahlen stammen von DEFAULT_MODEL.
-        cmd += ["-m", os.environ.get("DOCINSPECT_CODEX_MODEL", DEFAULT_MODEL), "-c", 'model_reasoning_effort="medium"']
+        cmd += ["-m", os.environ.get("DOCINSPECT_CODEX_MODEL") or DEFAULT_MODEL, "-c", 'model_reasoning_effort="medium"']
         # stdin immer explizit übergeben: ohne Eingabe wartet Codex sonst unbegrenzt darauf.
         try:
             proc = subprocess.run(cmd + [prompt], input=stdin, capture_output=True, text=True,
