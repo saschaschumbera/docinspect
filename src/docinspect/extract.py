@@ -37,7 +37,8 @@ FIELDS = {
     "employee_name": TEXT, "birth_date": DATE, "sv_nummer": TEXT, "steuer_id": TEXT,
     "steuerklasse": INT, "pv_kinder": INT, "bundesland": TEXT,
     "period_month": INT, "period_year": INT, "issue_date": DATE, "entry_date": DATE,
-    "brutto": AMOUNT, "einmalzahlungen": AMOUNTS, "sv_brutto": AMOUNT, "steuer_brutto": AMOUNT, "lohnsteuer": AMOUNT, "soli": AMOUNT,
+    "brutto": AMOUNT, "einmalzahlungen": AMOUNTS, "sv_brutto": AMOUNT, "steuer_brutto": AMOUNT, "lohnsteuer": AMOUNT,
+    "lst_jahresausgleich": AMOUNT, "soli": AMOUNT,
     "kirchensteuer": AMOUNT, "kv_an": AMOUNT, "pv_an": AMOUNT, "rv_an": AMOUNT, "av_an": AMOUNT,
     "netto": AMOUNT, "netto_posten": POSTEN, "auszahlung": AMOUNT, "ytd_brutto": AMOUNT,
 }
@@ -63,6 +64,7 @@ Regeln:
 - sv_brutto = RV-Brutto (SV-Brutto) des Abrechnungsmonats, nur falls separat ausgewiesen, sonst null. Keine Jahreswerte.
 - steuer_brutto = laufendes Steuer-Brutto des Abrechnungsmonats, nur falls separat ausgewiesen, sonst null. Keine Jahreswerte.
 - lohnsteuer, soli, kirchensteuer = Beträge des Abrechnungsmonats (nicht die Bemessungsgrundlage, keine Jahreswerte).
+- lst_jahresausgleich = Betrag eines separat ausgewiesenen Lohnsteuer-Jahresausgleichs (z. B. "LSt-Jahresausgl."), sonst null.
 - netto_posten = jeder einzelne Posten zwischen Netto-Verdienst und Auszahlungsbetrag (z. B. VWL, Vorschuss,
   Beitrag zur freiwilligen KV, AG-Zuschuss, Firmenwagen/Sachbezug): bezeichnung, betrag wie im Dokument, art = "abzug"
   (mindert die Auszahlung) oder "bezug" (erhöht sie). Keine Summenzeilen. Keine solchen Posten: leere Liste.

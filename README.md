@@ -54,7 +54,7 @@ Zwei Cloud-Aufrufe gibt es: die KI-Extraktion und die Arbeitgeber-Recherche.
 | Arithmetik | Netto = Brutto − Steuern − SV; Auszahlung = Netto ± einzeln ausgelesene Netto-Posten | hart |
 | Sozialversicherung | RV/AV exakt, KV im Zusatzbeitrags-Korridor, PV passend zu Kinderzahl/Alter/Sachsen, Beitragsbemessungsgrenzen (2024 inkl. Ost), Bemessung auf SV-Brutto (Gehaltsumwandlung/bAV), KV-Freiheit nur oberhalb der Jahresarbeitsentgeltgrenze; Mini-/Midijob werden erkannt und ausgenommen | hart |
 | Kennungen | Steuer-ID (ISO 7064 MOD 11,10; führende 0 = Testnummer), SV-Nummer (DRV-Prüfziffer), Geburtsdatum in der SV-Nummer, Betriebsnummer, Arbeitgeberangaben nach § 108 GewO | hart / weich |
-| Lohnsteuer | centgenau nach dem amtlichen Programmablaufplan des BMF (2025/2026, ±1 €); Zusatzbeitrag und Pflege-Merkmale aus den SV-Abzügen abgeleitet; Einmalzahlungen, Mini-/Midijobs und freiwillig/privat Versicherte werden nicht geprüft (Hinweis) | weich |
+| Lohnsteuer | centgenau nach dem amtlichen Programmablaufplan des BMF (2025/2026, ±1 €); Zusatzbeitrag und Pflege-Merkmale aus den SV-Abzügen abgeleitet, ein ausgewiesener Lohnsteuer-Jahresausgleich wird berücksichtigt; Einmalzahlungen, Mini-/Midijobs und freiwillig/privat Versicherte werden nicht geprüft (Hinweis) | weich |
 | Datumsangaben | Eintritt nicht nach dem Abrechnungsmonat, Erstellung nicht davor; Abrechnungsmonat nicht in der Zukunft und höchstens drei Monate alt (Einkommensnachweise müssen aktuell sein) | hart / weich |
 | Jahreswerte | Jahresbrutto ≥ Monatsbrutto; laufendes Brutto passt zum Jahresdurchschnitt (Einmalzahlungen herausgerechnet, Gesamt- oder SV-Brutto als Basis) | hart / weich |
 | PDF-Forensik | überdeckter Text unter nachträglich gezeichneten weißen Flächen, Beträge in abweichender Schrift, inkrementelle Nachspeicherung | hart / weich |
@@ -107,7 +107,7 @@ das Dokument mit derselben Software wie das Original — das kann keine Prüfung
 | sorgfältig bearbeitet (`careful_edit`) | alter Text entfernt, gleiche Schrift und Größe, exakt rechtsbündig, alle Werte stimmig | angehängter Inhaltsblock, Schrift ein zweites Mal eingebettet | **5/5** (GELB) — vorher GRÜN |
 | Scan mit Weiß übermalt | im Bildprogramm übermalt, Ziffern neu geschrieben | Fläche heller als das Papier | **10/10**, 0/10 Fehlalarme (`eval/run_scans.py`) |
 | Scan mit Papierfarbe übermalt / Ziffer geklont | Pipette bzw. Copy & Paste | — | 0/10 — siehe Grenzen |
-| neu erstellt, Steuer von Hand gerechnet (`hand_fake`) | Lohnprogramm-Layout nachgebaut, Lohnsteuer mit dem Brutto hochskaliert | Lohnsteuer weicht vom amtlichen Wert ab | **5/5** (GELB) |
+| neu erstellt, Steuer von Hand gerechnet (`hand_fake`) | Lohnprogramm-Layout nachgebaut, Lohnsteuer, Soli und Kirchensteuer mit dem Brutto hochskaliert | Lohnsteuer weicht vom amtlichen Wert ab | **5/5** (GELB) |
 | in Word nachgebaut (`office_fake`) | alle Werte amtlich korrekt, Dokument in Word erstellt | Erzeuger „Microsoft Word“ in den Metadaten | **5/5** (GELB) |
 | komplett neu erzeugt (`skilled`) | alle Werte amtlich korrekt, mit derselben Software wie das Original | keine Spur im Dokument | 0/5 — siehe Grenzen |
 
@@ -185,6 +185,14 @@ abgeschaltet, Sichtbarkeit ohne Kontrast bewertet, Injection erst nach dem Cloud
 dreimal gelesen); beim zehnten nur der Kontrast-Teil — CMYK-Farben normalisiert PyMuPDF bereits. Zwei
 Nebenbefunde waren nicht reproduzierbar und sind als Tests festgehalten. Ein Vergleich des an die KI gesendeten
 Texts vor und nach den Korrekturen zeigte genau ein betroffenes Muster (die Kontonummer) — es wurde neu gemessen.
+
+Ein zweites Review nach Lohnsteuer- und Herkunftsprüfung fand 10 Punkte; die 7 inhaltlichen sind per Test reproduziert
+und behoben ([`tests/test_review_findings_2.py`](tests/test_review_findings_2.py)): u. a. Erzeuger-Regex traf
+virtuelle Drucker („CutePDF Writer“), Altersentlastung für am 1. Januar Geborene, Steuerbasis ohne
+ausgewiesenes Steuer-Brutto, und ein Extraktions-Cache, der nach Änderungen am Generator veraltete Lesungen
+lieferte — er ist jetzt an den PDF-Inhalt gebunden. Der Review-Vorschlag, Dezember-Abweichungen pauschal nur als
+Hinweis zu werten, hätte 2 von 5 handgerechneten Fälschungen durchgelassen; stattdessen wird ein ausgewiesener
+Lohnsteuer-Jahresausgleich mit ausgelesen.
 
 ## Grenzen (bewusst)
 

@@ -211,11 +211,16 @@ def income_tax(p: Payslip) -> list[Finding]:
     result = official_tax(p)
     if isinstance(result, str):
         return [Finding(rule_id="STEUER_LST", severity="info", passed=True, message=f"Lohnsteuer: {result}")]
+    # Ein ausgewiesener Jahresausgleich (meist Dezember) ist oft mit der Monatssteuer verrechnet —
+    # das Vorzeichen ist je Lohnprogramm verschieden, daher beide Richtungen.
+    ausgleich = abs(p.lst_jahresausgleich or Decimal(0))
+    expected = sorted({result.lohnsteuer, result.lohnsteuer - ausgleich, result.lohnsteuer + ausgleich})
     return [Finding(
-        rule_id="STEUER_LST", severity="soft", passed=abs(result.lohnsteuer - p.lohnsteuer) <= Decimal("1.00"),
+        rule_id="STEUER_LST", severity="soft",
+        passed=any(abs(e - p.lohnsteuer) <= Decimal("1.00") for e in expected),
         message="Lohnsteuer entspricht dem amtlichen Programmablaufplan des BMF (Abweichung auch durch Freibetrag, "
-                "Faktorverfahren oder Lohnsteuer-Jahresausgleich möglich)",
-        expected=_eur(result.lohnsteuer), actual=_eur(p.lohnsteuer),
+                "Faktorverfahren oder einen nicht ausgewiesenen Lohnsteuer-Jahresausgleich möglich)",
+        expected=" / ".join(_eur(e) for e in expected), actual=_eur(p.lohnsteuer),
     )]
 
 
@@ -232,7 +237,7 @@ def freshness(p: Payslip, as_of: date) -> list[Finding]:
                 expected=f"≤ {as_of:%m/%Y}", actual=f"{p.period_month:02d}/{p.period_year}"),
         Finding(rule_id="DATE_AKTUELL", severity="soft", passed=(as_of - end).days <= MAX_AGE_DAYS,
                 message="Nachweis ist aktuell (Abrechnungsmonat höchstens rund drei Monate zurück)",
-                expected=f"nach {as_of - timedelta(days=MAX_AGE_DAYS):%m/%Y}", actual=f"{p.period_month:02d}/{p.period_year}"),
+                expected=f"ab {as_of - timedelta(days=MAX_AGE_DAYS):%m/%Y}", actual=f"{p.period_month:02d}/{p.period_year}"),
     ]
 
 

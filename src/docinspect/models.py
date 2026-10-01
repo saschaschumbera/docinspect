@@ -29,6 +29,7 @@ class Payslip(BaseModel):
     einmalzahlungen: Decimal = Decimal("0")  # im Brutto enthalten (Bonus, Weihnachtsgeld …)
     sv_brutto: Decimal | None = None         # Bemessungsgrundlage RV/AV, falls abweichend ausgewiesen
     steuer_brutto: Decimal | None = None     # laufendes steuerpflichtiges Brutto, falls abweichend ausgewiesen
+    lst_jahresausgleich: Decimal | None = None  # ausgewiesener Lohnsteuer-Jahresausgleich (meist Dezember), Betrag ohne Vorzeichen
     # Fehlende Abzugszeilen gelten als 0; ARITH_NETTO deckt Extraktionslücken trotzdem auf.
     lohnsteuer: Decimal = Decimal("0")
     soli: Decimal = Decimal("0")

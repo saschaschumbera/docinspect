@@ -12,7 +12,7 @@ kann einer davon der Grund sein.
 """
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from .models import Payslip
@@ -60,7 +60,9 @@ def official_tax(p: Payslip, kinderfreibetraege: float = 0.0) -> OfficialTax | s
 
     calc = PAP[p.period_year]()
     calc.setLzz(2)  # monatlich
-    calc.setRe4(int((p.steuer_brutto if p.steuer_brutto is not None else p.brutto) * 100))
+    # Ohne ausgewiesenes Steuer-Brutto ist das SV-Brutto die bessere Näherung als das Gesamtbrutto:
+    # Entgeltumwandlung (bAV) ist steuer- und beitragsfrei.
+    calc.setRe4(int((p.steuer_brutto if p.steuer_brutto is not None else sv_brutto) * 100))
     calc.setStkl(p.steuerklasse)
     calc.setF(1.0)
     calc.setR(1)  # sonst liefert der PAP keine Kirchensteuer-Basis (BK = 0)
@@ -74,10 +76,12 @@ def official_tax(p: Payslip, kinderfreibetraege: float = 0.0) -> OfficialTax | s
     if hasattr(calc, "setAlv"):
         calc.setAlv(0 if p.av_an > 0 else 1)
     if p.birth_date:
+        # § 24a EStG: das 64. Lebensjahr ist am Tag vor dem 64. Geburtstag vollendet;
+        # maßgeblich ist das Kalenderjahr danach (am 1. Januar Geborene: schon das Geburtsjahr + 64).
         b = p.birth_date
-        sixty_four = date(b.year + 64, b.month, 28 if (b.month, b.day) == (2, 29) else b.day)
-        if sixty_four <= date(p.period_year, 1, 1):
+        completed = date(b.year + 64, b.month, 28 if (b.month, b.day) == (2, 29) else b.day) - timedelta(days=1)
+        if completed.year + 1 <= p.period_year:
             calc.setAlter1(1)
-            calc.setAjahr(b.year + 65)
+            calc.setAjahr(completed.year + 1)
     calc.MAIN()
     return OfficialTax(Decimal(calc.getLstlzz()) / 100, Decimal(calc.getSolzlzz()) / 100, Decimal(calc.getBk()) / 100)

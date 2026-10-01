@@ -7,6 +7,7 @@ Schreibt eval/results.md bzw. eval/results_extraction.md.
 """
 
 import argparse
+import hashlib
 import json
 import sys
 from collections import Counter, defaultdict
@@ -25,7 +26,9 @@ CACHE = ROOT / "data" / "extracted"
 
 
 def _extract_cached(meta: dict) -> dict | None:
-    path = CACHE / f"{meta['id']}.json"
+    # Cache an den PDF-Inhalt gebunden: Ändert sich der Generator, werden die Lesungen nicht wiederverwendet.
+    digest = hashlib.sha256((DATA / f"{meta['id']}.pdf").read_bytes()).hexdigest()[:12]
+    path = CACHE / f"{meta['id']}_{digest}.json"
     if path.exists():
         return json.loads(path.read_text(encoding="utf-8"))
     try:

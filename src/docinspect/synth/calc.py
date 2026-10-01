@@ -105,7 +105,9 @@ def build(spec: Spec) -> Payslip:
         employer_name="", employer_address="", employee_name="", steuerklasse=spec.steuerklasse,
         period_month=spec.month, period_year=YEAR, birth_date=spec.birth, bundesland=spec.bundesland,
         brutto=brutto, einmalzahlungen=einmal, kv_an=kv, pv_an=pv, rv_an=rv, av_an=av, netto=D(0), auszahlung=D(0))
-    tax = official_tax(draft, kinderfreibetraege=float(spec.kinder) if spec.steuerklasse <= 4 else 0.0)
+    # Kinderfreibetrags-Zähler: 0,5 je Kind in Steuerklasse I/II, 1,0 bei Ehepaaren (III/IV), keiner in V/VI
+    zkf = {1: 0.5, 2: 0.5, 3: 1.0, 4: 1.0}.get(spec.steuerklasse, 0.0) * spec.kinder
+    tax = official_tax(draft, kinderfreibetraege=zkf)
     if isinstance(tax, OfficialTax):  # amtlicher Programmablaufplan
         lst, soli, kist = tax.lohnsteuer, tax.soli, _cents(tax.kirchensteuer_basis * kist_rate) if spec.kirche else D(0)
     else:  # Einmalzahlung im Monat / privat versichert: Näherung (die Regel prüft diese Fälle nicht)

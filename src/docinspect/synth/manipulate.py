@@ -16,8 +16,9 @@ from .calc import Spec, _cents, build, with_history
 from .render import _FONT_CANDIDATES, LAYOUTS, de_amount
 
 MANIPULATIONS = ["overlay_edit", "brutto_only", "brutto_netto", "ytd_stale", "bad_ids", "bad_dates", "skilled"]
-# Später ergänzt, mit eigenem Zufallsgenerator ans Ende des Sets gehängt — die ursprünglichen 65 Dokumente
-# (und die darauf gemessenen KI-Extraktionsergebnisse) bleiben dadurch bitgenau erhalten.
+# Später ergänzt, mit eigenem Zufallsgenerator ans Ende des Sets gehängt — Specs und Reihenfolge der
+# ursprünglichen 65 Dokumente bleiben dadurch erhalten. (Die PDFs selbst ändern sich, wenn sich die
+# Berechnung in calc.py ändert; der Extraktions-Cache in run_eval.py ist deshalb an den PDF-Inhalt gebunden.)
 LATER_MANIPULATIONS = ["careful_edit", "hand_fake", "office_fake"]
 
 
@@ -141,12 +142,14 @@ def careful_edit(src_pdf: Path, dst_pdf: Path, p: Payslip, spec: Spec, layout: s
 
 def hand_fake(spec: Spec, rng: Random) -> Payslip:
     """Fälscher ohne Lohnprogramm: Brutto, SV-Beiträge und Jahreswerte stimmig hochgerechnet,
-    die Lohnsteuer aber nur mit demselben Faktor skaliert — so wirkt sie plausibel, stimmt aber
-    nicht mit dem amtlichen Verfahren überein (der Tarif ist progressiv)."""
+    Lohnsteuer, Soli und Kirchensteuer aber nur mit demselben Faktor skaliert — so wirken sie
+    plausibel, stimmen aber nicht mit dem amtlichen Verfahren überein (der Tarif ist progressiv)."""
     old, new = build(spec), skilled(spec, rng)
-    lst = _cents(old.lohnsteuer * new.brutto / old.brutto)
-    netto = new.brutto - (lst + new.soli + new.kirchensteuer + new.kv_an + new.pv_an + new.rv_an + new.av_an)
-    return new.model_copy(update={"lohnsteuer": lst, "netto": netto, "auszahlung": netto - new.sonstige_abzuege})
+    ratio = new.brutto / old.brutto
+    lst, soli, kist = (_cents(t * ratio) for t in (old.lohnsteuer, old.soli, old.kirchensteuer))
+    netto = new.brutto - (lst + soli + kist + new.kv_an + new.pv_an + new.rv_an + new.av_an)
+    return new.model_copy(update={"lohnsteuer": lst, "soli": soli, "kirchensteuer": kist, "netto": netto,
+                                  "auszahlung": netto - new.sonstige_abzuege})
 
 
 def office_fake(spec: Spec, rng: Random) -> Payslip:
