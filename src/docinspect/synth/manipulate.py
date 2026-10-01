@@ -18,7 +18,7 @@ from .render import _FONT_CANDIDATES, LAYOUTS, de_amount
 MANIPULATIONS = ["overlay_edit", "brutto_only", "brutto_netto", "ytd_stale", "bad_ids", "bad_dates", "skilled"]
 # Später ergänzt, mit eigenem Zufallsgenerator ans Ende des Sets gehängt — die ursprünglichen 65 Dokumente
 # (und die darauf gemessenen KI-Extraktionsergebnisse) bleiben dadurch bitgenau erhalten.
-LATER_MANIPULATIONS = ["careful_edit"]
+LATER_MANIPULATIONS = ["careful_edit", "hand_fake", "office_fake"]
 
 
 def _delta(rng: Random, brutto: Decimal) -> Decimal:
@@ -137,3 +137,22 @@ def careful_edit(src_pdf: Path, dst_pdf: Path, p: Payslip, spec: Spec, layout: s
     doc.save(dst_pdf, garbage=3, deflate=True)
     doc.close()
     return new
+
+
+def hand_fake(spec: Spec, rng: Random) -> Payslip:
+    """Fälscher ohne Lohnprogramm: Brutto, SV-Beiträge und Jahreswerte stimmig hochgerechnet,
+    die Lohnsteuer aber nur mit demselben Faktor skaliert — so wirkt sie plausibel, stimmt aber
+    nicht mit dem amtlichen Verfahren überein (der Tarif ist progressiv)."""
+    old, new = build(spec), skilled(spec, rng)
+    lst = _cents(old.lohnsteuer * new.brutto / old.brutto)
+    netto = new.brutto - (lst + new.soli + new.kirchensteuer + new.kv_an + new.pv_an + new.rv_an + new.av_an)
+    return new.model_copy(update={"lohnsteuer": lst, "netto": netto, "auszahlung": netto - new.sonstige_abzuege})
+
+
+def office_fake(spec: Spec, rng: Random) -> Payslip:
+    """Nachbau in einer Textverarbeitung: alle Werte korrekt (auch die Lohnsteuer) — erkennbar nur
+    an der Herkunft der Datei. Die Metadaten setzt build_dataset beim Rendern."""
+    return skilled(spec, rng)
+
+
+OFFICE_METADATA = {"creator": "Microsoft® Word für Microsoft 365", "producer": "Microsoft® Word für Microsoft 365"}

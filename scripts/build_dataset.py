@@ -10,6 +10,8 @@ from random import Random
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+import fitz  # noqa: E402
+
 from docinspect.synth import manipulate as m  # noqa: E402
 from docinspect.synth.calc import PROFILES, build, make_spec  # noqa: E402
 from docinspect.synth.render import LAYOUTS, render  # noqa: E402
@@ -51,6 +53,13 @@ def main() -> None:
             visible = build(spec) if kind is None else getattr(m, kind)(spec, rng)
             lines = spec.lines if kind in (None, "bad_ids", "bad_dates") else None
             render(visible, pdf, layout, lines)
+            if kind == "office_fake":
+                # komplett neu speichern — ein echter Word-Export hat keine nachträglichen Speicherstände
+                doc = fitz.open(pdf)
+                doc.set_metadata({**doc.metadata, **m.OFFICE_METADATA})
+                doc.save(pdf.with_suffix(".tmp"), garbage=3)
+                doc.close()
+                pdf.with_suffix(".tmp").replace(pdf)
 
         meta = {"id": doc_id, "label": label, "manipulation": kind, "layout": layout,
                 "profile": profile, "visible": json.loads(visible.model_dump_json())}

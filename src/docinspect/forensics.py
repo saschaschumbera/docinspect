@@ -296,6 +296,26 @@ def painted_over(doc: fitz.Document) -> Finding:
     )
 
 
+# Programme, in denen Lohnprogramme keine Abrechnungen erzeugen. Druckertreiber (Print to PDF,
+# Ghostscript, PDF24 Creator), Scanner und Programmbibliotheken sind bewusst nicht gelistet —
+# über sie geben echte Lohnprogramme und Portale ihre PDFs aus.
+_AUTHORING_TOOLS = re.compile(
+    r"\b(?:Microsoft[®\s]*(?:Office\s*)?(?:Word|Excel|PowerPoint)|LibreOffice|OpenOffice|Writer|Calc|Pages|Google Docs|"
+    r"Canva|InDesign|Photoshop|Illustrator|GIMP|Affinity|"
+    r"iLovePDF|Smallpdf|Sejda|PDFescape|PDF-XChange Editor|Foxit (?:PhantomPDF|PDF Editor)|Nitro (?:Pro|PDF)|"
+    r"Acrobat (?:Pro|Standard))", re.I)
+
+
+def authoring_tool(doc: fitz.Document) -> Finding:
+    meta = doc.metadata or {}
+    found = sorted({m.group(0) for key in ("creator", "producer") for m in _AUTHORING_TOOLS.finditer(meta.get(key) or "")})
+    return Finding(
+        rule_id="PDF_ERZEUGER", severity="soft", passed=not found,
+        message="Dokument stammt nicht aus einer Textverarbeitung, einem Grafikprogramm oder PDF-Editor",
+        actual=f"erzeugt/bearbeitet mit: {', '.join(found)}" if found else None,
+    )
+
+
 def analyze_pdf(path: str | Path) -> list[Finding]:
     raw = Path(path).read_bytes()
     try:
@@ -308,4 +328,5 @@ def analyze_pdf(path: str | Path) -> list[Finding]:
             return [Finding(rule_id="PDF_ZUGRIFF", severity="soft", passed=False,
                             message="PDF ist passwortgeschützt — ungeschützte Fassung anfordern")]
         return [covered_text(doc), invisible_text(doc), amount_fonts(doc), amount_geometry(doc),
-                duplicate_fonts(doc), appended_content(doc), painted_over(doc), incremental_updates(raw)]
+                duplicate_fonts(doc), appended_content(doc), painted_over(doc), authoring_tool(doc),
+                incremental_updates(raw)]

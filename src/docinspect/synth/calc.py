@@ -1,7 +1,8 @@
 """Erzeugt korrekt berechnete, synthetische Abrechnungen (Ground Truth fürs Eval).
 
-Die Lohnsteuer ist eine grobe Näherung (kein BMF-Programmablaufplan) und wird
-von den Regeln bewusst nicht geprüft; alle SV-Beiträge sind exakt.
+SV-Beiträge und Lohnsteuer sind exakt (Lohnsteuer nach dem amtlichen Programmablaufplan);
+nur bei Einmalzahlung im Monat oder privater Krankenversicherung wird die Lohnsteuer
+angenähert — diese Fälle prüft die Lohnsteuer-Regel ohnehin nicht.
 """
 
 from dataclasses import dataclass, field, replace
@@ -10,6 +11,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from random import Random
 
 from ..identifiers import steuer_id_check_digit, sv_check_digit
+from ..lohnsteuer import OfficialTax, official_tax
 from ..models import Payslip
 from ..rates import RATES
 
@@ -97,17 +99,26 @@ def build(spec: Spec) -> Payslip:
         kv = _cents(base_kv * (r.kv_an_base + spec.zusatz / 2))
         extra = r.pv_sachsen_extra if spec.bundesland == "Sachsen" else D(0)
         pv = _cents(base_kv * (r.pv_an_rates[min(spec.kinder, 5)] + extra))
-    lst = approx_lohnsteuer(brutto, spec.steuerklasse)
-    soli = _cents(lst * D("0.055")) if lst * 12 > D("20350") else D(0)
     kist_rate = D("0.08") if spec.bundesland in ("Bayern", "Baden-Württemberg") else D("0.09")
-    kist = _cents(lst * kist_rate) if spec.kirche else D(0)
+    einmal = sum((v for k, v in spec.lines if k != "Gehalt"), D(0))
+    draft = Payslip(
+        employer_name="", employer_address="", employee_name="", steuerklasse=spec.steuerklasse,
+        period_month=spec.month, period_year=YEAR, birth_date=spec.birth, bundesland=spec.bundesland,
+        brutto=brutto, einmalzahlungen=einmal, kv_an=kv, pv_an=pv, rv_an=rv, av_an=av, netto=D(0), auszahlung=D(0))
+    tax = official_tax(draft, kinderfreibetraege=float(spec.kinder) if spec.steuerklasse <= 4 else 0.0)
+    if isinstance(tax, OfficialTax):  # amtlicher Programmablaufplan
+        lst, soli, kist = tax.lohnsteuer, tax.soli, _cents(tax.kirchensteuer_basis * kist_rate) if spec.kirche else D(0)
+    else:  # Einmalzahlung im Monat / privat versichert: Näherung (die Regel prüft diese Fälle nicht)
+        lst = approx_lohnsteuer(brutto, spec.steuerklasse)
+        soli = _cents(lst * D("0.055")) if lst * 12 > D("20350") else D(0)
+        kist = _cents(lst * kist_rate) if spec.kirche else D(0)
     netto = brutto - (lst + soli + kist + kv + pv + rv + av)
     return Payslip(
         employer_name=spec.firm[0], employer_address=spec.firm[1], betriebsnummer=spec.betriebsnummer,
         employee_name=spec.name, birth_date=spec.birth, sv_nummer=spec.sv_nummer, steuer_id=spec.steuer_id,
         steuerklasse=spec.steuerklasse, pv_kinder=spec.kinder, bundesland=spec.bundesland,
         period_month=spec.month, period_year=YEAR, issue_date=spec.issue, entry_date=spec.entry,
-        brutto=brutto, einmalzahlungen=sum((v for k, v in spec.lines if k != "Gehalt"), D(0)), lohnsteuer=lst, soli=soli, kirchensteuer=kist, kv_an=kv, pv_an=pv, rv_an=rv, av_an=av,
+        brutto=brutto, einmalzahlungen=einmal, lohnsteuer=lst, soli=soli, kirchensteuer=kist, kv_an=kv, pv_an=pv, rv_an=rv, av_an=av,
         netto=netto, sonstige_abzuege=spec.sonstige, auszahlung=netto - spec.sonstige,
         ytd_brutto=sum(spec.history, D(0)),
     )

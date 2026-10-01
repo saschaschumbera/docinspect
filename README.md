@@ -54,11 +54,13 @@ Zwei Cloud-Aufrufe gibt es: die KI-Extraktion und die Arbeitgeber-Recherche.
 | Arithmetik | Netto = Brutto − Steuern − SV; Auszahlung = Netto ± einzeln ausgelesene Netto-Posten | hart |
 | Sozialversicherung | RV/AV exakt, KV im Zusatzbeitrags-Korridor, PV passend zu Kinderzahl/Alter/Sachsen, Beitragsbemessungsgrenzen (2024 inkl. Ost), Bemessung auf SV-Brutto (Gehaltsumwandlung/bAV), KV-Freiheit nur oberhalb der Jahresarbeitsentgeltgrenze; Mini-/Midijob werden erkannt und ausgenommen | hart |
 | Kennungen | Steuer-ID (ISO 7064 MOD 11,10; führende 0 = Testnummer), SV-Nummer (DRV-Prüfziffer), Geburtsdatum in der SV-Nummer, Betriebsnummer, Arbeitgeberangaben nach § 108 GewO | hart / weich |
-| Datumsangaben | Eintritt nicht nach dem Abrechnungsmonat, Erstellung nicht davor | hart |
+| Lohnsteuer | centgenau nach dem amtlichen Programmablaufplan des BMF (2025/2026, ±1 €); Zusatzbeitrag und Pflege-Merkmale aus den SV-Abzügen abgeleitet; Einmalzahlungen, Mini-/Midijobs und freiwillig/privat Versicherte werden nicht geprüft (Hinweis) | weich |
+| Datumsangaben | Eintritt nicht nach dem Abrechnungsmonat, Erstellung nicht davor; Abrechnungsmonat nicht in der Zukunft und höchstens drei Monate alt (Einkommensnachweise müssen aktuell sein) | hart / weich |
 | Jahreswerte | Jahresbrutto ≥ Monatsbrutto; laufendes Brutto passt zum Jahresdurchschnitt (Einmalzahlungen herausgerechnet, Gesamt- oder SV-Brutto als Basis) | hart / weich |
 | PDF-Forensik | überdeckter Text unter nachträglich gezeichneten weißen Flächen, Beträge in abweichender Schrift, inkrementelle Nachspeicherung | hart / weich |
 | Zeichen-Geometrie | Beträge einer Spalte mit abweichender Schriftgröße, rechter Kante oder Zeilengrundlinie | weich |
 | Dateistruktur | nachträglich angehängte Inhaltsblöcke; dieselbe Schrift im selben Schnitt mehrfach eingebettet | weich |
+| Herkunft | Erzeuger laut PDF-Metadaten ist ein Büro-, Grafik- oder Bearbeitungsprogramm (Word, LibreOffice, Canva, iLovePDF, Acrobat Pro …) statt eines Lohnprogramms; Druckertreiber und Programmbibliotheken bleiben unauffällig | weich |
 | Scan-Pixel | übermalte Flächen, die heller sind als das Papier (nur bei sichtbarem Papierton, ohne Seitenränder) | weich |
 | Arbeitgeber | online belegbar (Website, kununu, LinkedIn, Handelsregister) — jede genannte Quelle wird selbst abgerufen; Anschrift stimmig | weich |
 | Extraktion | jeder ausgelesene Betrag, jedes Datum, jede Kennung steht im Dokument (auch DATEV-Schreibweisen wie `67940`, `011074`) | weich |
@@ -79,17 +81,22 @@ mit festem Modell (`gpt-6-sol`).
 
 ### 1. Synthetisches Set — Manipulationen
 
-65 Abrechnungen (30 echt, 35 manipuliert in 7 Varianten, 3 Layouts):
+80 Abrechnungen (30 echt, 50 manipuliert in 10 Varianten, 3 Layouts). Die Lohnsteuer der echten Abrechnungen
+berechnet der Generator nach dem amtlichen Programmablaufplan.
 
-| | Ground Truth (Obergrenze) | Gesamter Ablauf mit KI-Extraktion |
+| | Ground Truth (Obergrenze) | Gesamter Ablauf mit KI-Extraktion¹ |
 |---|---|---|
 | Felder korrekt extrahiert (mit Pseudonymisierung) | – | **1820/1820** |
-| Erkennbare Manipulationen erkannt | 30/30 | **30/30** |
-| Echte Abrechnungen mit Hinweis | 1/30 (GELB) | **1/30** (GELB, große Gehaltserhöhung) |
-| Echte Abrechnungen fälschlich ROT | 0 | **0** |
+| Erkennbare Manipulationen erkannt | **45/45** | 30/30 |
+| Echte Abrechnungen mit Hinweis | 1/30 (GELB, große Gehaltserhöhung) | 1/30 |
+| Echte Abrechnungen fälschlich ROT | 0 | 0 |
 | „Gute Fälschungen“ erkannt | 0/5 | 0/5 |
 
-„Gute Fälschungen“ rechnen alle Werte konsistent neu — das kann keine Plausibilitätsprüfung leisten
+¹ gemessen auf der früheren Fassung des Sets (65 Abrechnungen, ohne die drei neuen Fälscher-Typen und mit
+genäherter Lohnsteuer); nicht neu gelaufen, um das Codex-Kontingent zu schonen.
+
+„Gute Fälschungen“ (`skilled`) rechnen alle Werte einschließlich der Lohnsteuer amtlich korrekt neu und erzeugen
+das Dokument mit derselben Software wie das Original — das kann keine Prüfung des Dokuments allein leisten
 (→ Abgleich mit Kontoauszug). Details: [`results.md`](eval/results.md), [`results_extraction.md`](eval/results_extraction.md)
 
 ### Forensik im Detail
@@ -100,10 +107,13 @@ mit festem Modell (`gpt-6-sol`).
 | sorgfältig bearbeitet (`careful_edit`) | alter Text entfernt, gleiche Schrift und Größe, exakt rechtsbündig, alle Werte stimmig | angehängter Inhaltsblock, Schrift ein zweites Mal eingebettet | **5/5** (GELB) — vorher GRÜN |
 | Scan mit Weiß übermalt | im Bildprogramm übermalt, Ziffern neu geschrieben | Fläche heller als das Papier | **10/10**, 0/10 Fehlalarme (`eval/run_scans.py`) |
 | Scan mit Papierfarbe übermalt / Ziffer geklont | Pipette bzw. Copy & Paste | — | 0/10 — siehe Grenzen |
-| komplett neu erzeugt (`skilled`) | alle Werte stimmig, Dokument neu erstellt | keine Bearbeitungsspur | 0/5 — siehe Grenzen |
+| neu erstellt, Steuer von Hand gerechnet (`hand_fake`) | Lohnprogramm-Layout nachgebaut, Lohnsteuer mit dem Brutto hochskaliert | Lohnsteuer weicht vom amtlichen Wert ab | **5/5** (GELB) |
+| in Word nachgebaut (`office_fake`) | alle Werte amtlich korrekt, Dokument in Word erstellt | Erzeuger „Microsoft Word“ in den Metadaten | **5/5** (GELB) |
+| komplett neu erzeugt (`skilled`) | alle Werte amtlich korrekt, mit derselben Software wie das Original | keine Spur im Dokument | 0/5 — siehe Grenzen |
 
-Keine der Forensik-Regeln schlägt auf den 30 echten synthetischen Abrechnungen oder den 9 Mustern echter
-Lohnprogramme an. Gemessen und bewusst **nicht** gebaut: Zeichenabstände (beim sorgfältigen Fälscher identisch
+Keine der Forensik-Regeln schlägt auf den 30 echten synthetischen Abrechnungen oder den 8 PDFs echter
+Lohnprogramme an (die Herkunftsprüfung markiert nur das neunte Muster, eine in InDesign gesetzte Broschüre —
+zu Recht). Gemessen und bewusst **nicht** gebaut: Zeichenabstände (beim sorgfältigen Fälscher identisch
 mit dem Original), Klon-Erkennung über Rauschmuster und Kantenschärfe bei Scans (trennten nach JPEG-Kompression
 nicht zuverlässig).
 
@@ -118,6 +128,10 @@ Quellen in [`samples.md`](eval/samples.md), Ergebnis in [`results_samples.md`](e
 - Scan (Bild-PDF, DATEV 2009): per OCR gelesen, pseudonymisiert, GELB — u. a. weil das Modell die Lohnsteuer
   zweier Zeilen addierte statt sie zu übernehmen; die Belegprüfung fing es ab.
 - Alle Läufe mit Pseudonymisierung: an Codex gingen nur Platzhalter.
+- **Lohnsteuer-Rechenwerk an zwei echten DATEV-Abrechnungen 12/2025 validiert:** 1.058,58 € centgenau; bei der
+  zweiten 679,66 € = gedruckte 679,40 € + ausgewiesener Jahresausgleich 0,26 €, Kirchensteuer ebenso. Beide sind
+  feste Testfälle ([`tests/test_lohnsteuer.py`](tests/test_lohnsteuer.py)). Die übrigen Muster stammen aus
+  Jahren ohne hinterlegten Programmablaufplan und werden nicht nachgerechnet.
 
 Der Realitätscheck hat sieben Annahmen gekippt, die das synthetische Set nicht zeigen konnte — u. a.
 SV-Brutto ≠ Gesamtbrutto (Gehaltsumwandlung), DATEV-Beträge ohne Komma, freiwillig Versicherte mit
@@ -174,9 +188,16 @@ Texts vor und nach den Korrekturen zeigte genau ein betroffenes Muster (die Kont
 
 ## Grenzen (bewusst)
 
-- Lohnsteuer wird nicht nachgerechnet (geplant: BMF-Programmablaufplan); der Generator nähert sie nur an.
-- Ein komplett neu erzeugtes Dokument mit stimmigen Werten hat keine Bearbeitungsspur — dagegen hilft nur der
-  Abgleich mit dem Gehaltseingang auf dem Kontoauszug.
+- Ein komplett neu erstelltes Dokument hat keine Bearbeitungsspur. Es verrät sich trotzdem, wenn die Lohnsteuer
+  nicht amtlich stimmt oder das Dokument aus einem Büro-/Grafikprogramm stammt. Wer exakt rechnet und dieselbe
+  Software wie das Original nutzt, ist am Dokument allein nicht zu erkennen — dagegen hilft nur der Abgleich mit
+  dem Gehaltseingang auf dem Kontoauszug. Metadaten lassen sich zudem fälschen; die Herkunftsprüfung fängt den
+  typischen, nicht den versierten Fälscher.
+- Lohnsteuer: Programmablaufpläne für 2025 und 2026 (mit [LstGen](https://github.com/jenner/LstGen) aus der
+  amtlichen XML-Fassung generiert, nicht von Hand verändert). Für 2024 stellt das BMF keine verwertbare
+  Fassung bereit — unerheblich, weil Einkommensnachweise ohnehin aktuell sein müssen. Freibeträge,
+  Hinzurechnungsbeträge und Faktorverfahren stehen nicht auf der Abrechnung und werden als 0 angenommen; deshalb
+  ist eine Abweichung nur GELB.
 - Scans: erkannt werden mit Weiß übermalte Werte; mit Papierfarbe übermalte oder geklonte Ziffern nicht. Scans werden
   per OCR (Tesseract) gelesen und nie ROT. Die Scan-Forensik ist nur an simulierten Scans und einem echten Scan geprüft.
 - Kompakte DATEV-Datumsangaben werden nur ersetzt, wenn sie dem Geburtsdatum aus der SV-Nummer entsprechen; andere

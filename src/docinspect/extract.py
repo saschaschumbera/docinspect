@@ -37,7 +37,7 @@ FIELDS = {
     "employee_name": TEXT, "birth_date": DATE, "sv_nummer": TEXT, "steuer_id": TEXT,
     "steuerklasse": INT, "pv_kinder": INT, "bundesland": TEXT,
     "period_month": INT, "period_year": INT, "issue_date": DATE, "entry_date": DATE,
-    "brutto": AMOUNT, "einmalzahlungen": AMOUNTS, "sv_brutto": AMOUNT, "lohnsteuer": AMOUNT, "soli": AMOUNT,
+    "brutto": AMOUNT, "einmalzahlungen": AMOUNTS, "sv_brutto": AMOUNT, "steuer_brutto": AMOUNT, "lohnsteuer": AMOUNT, "soli": AMOUNT,
     "kirchensteuer": AMOUNT, "kv_an": AMOUNT, "pv_an": AMOUNT, "rv_an": AMOUNT, "av_an": AMOUNT,
     "netto": AMOUNT, "netto_posten": POSTEN, "auszahlung": AMOUNT, "ytd_brutto": AMOUNT,
 }
@@ -61,6 +61,7 @@ Regeln:
   Ist dort kein KV- bzw. PV-Beitrag eingetragen (leer oder 0), ist kv_an bzw. pv_an "0,00" — auch wenn weiter
   unten Beiträge zur freiwilligen/privaten Kranken- oder Pflegeversicherung als Netto-Abzug oder Zuschuss stehen.
 - sv_brutto = RV-Brutto (SV-Brutto) des Abrechnungsmonats, nur falls separat ausgewiesen, sonst null. Keine Jahreswerte.
+- steuer_brutto = laufendes Steuer-Brutto des Abrechnungsmonats, nur falls separat ausgewiesen, sonst null. Keine Jahreswerte.
 - lohnsteuer, soli, kirchensteuer = Beträge des Abrechnungsmonats (nicht die Bemessungsgrundlage, keine Jahreswerte).
 - netto_posten = jeder einzelne Posten zwischen Netto-Verdienst und Auszahlungsbetrag (z. B. VWL, Vorschuss,
   Beitrag zur freiwilligen KV, AG-Zuschuss, Firmenwagen/Sachbezug): bezeichnung, betrag wie im Dokument, art = "abzug"

@@ -9,6 +9,7 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from .identifiers import steuer_id_valid, sv_matches_birth_date, sv_nummer_valid
+from .lohnsteuer import official_tax
 from .models import Finding, Payslip
 from .rates import RATES, SvRates
 
@@ -203,8 +204,42 @@ def year_to_date(p: Payslip) -> list[Finding]:
     return out
 
 
-def check_fields(p: Payslip) -> list[Finding]:
-    findings = arithmetic(p) + identifiers(p) + dates(p) + year_to_date(p)
+def income_tax(p: Payslip) -> list[Finding]:
+    """Lohnsteuer nach dem amtlichen Verfahren nachrechnen. Wer Zahlen von Hand "stimmig" macht,
+    trifft die Lohnsteuer kaum auf den Cent. Nur ein Hinweis: Freibetrag, Faktorverfahren oder ein
+    Lohnsteuer-Jahresausgleich (Dezember) erklären legitime Abweichungen."""
+    result = official_tax(p)
+    if isinstance(result, str):
+        return [Finding(rule_id="STEUER_LST", severity="info", passed=True, message=f"Lohnsteuer: {result}")]
+    return [Finding(
+        rule_id="STEUER_LST", severity="soft", passed=abs(result.lohnsteuer - p.lohnsteuer) <= Decimal("1.00"),
+        message="Lohnsteuer entspricht dem amtlichen Programmablaufplan des BMF (Abweichung auch durch Freibetrag, "
+                "Faktorverfahren oder Lohnsteuer-Jahresausgleich möglich)",
+        expected=_eur(result.lohnsteuer), actual=_eur(p.lohnsteuer),
+    )]
+
+
+# Banken verlangen in der Regel die Abrechnungen der letzten Monate.
+MAX_AGE_DAYS = 92
+
+
+def freshness(p: Payslip, as_of: date) -> list[Finding]:
+    start = date(p.period_year, p.period_month, 1)
+    end = date(p.period_year, p.period_month, calendar.monthrange(p.period_year, p.period_month)[1])
+    return [
+        Finding(rule_id="DATE_ZUKUNFT", severity="soft", passed=start <= as_of,
+                message="Abrechnungsmonat liegt nicht in der Zukunft",
+                expected=f"≤ {as_of:%m/%Y}", actual=f"{p.period_month:02d}/{p.period_year}"),
+        Finding(rule_id="DATE_AKTUELL", severity="soft", passed=(as_of - end).days <= MAX_AGE_DAYS,
+                message="Nachweis ist aktuell (Abrechnungsmonat höchstens rund drei Monate zurück)",
+                expected=f"nach {as_of - timedelta(days=MAX_AGE_DAYS):%m/%Y}", actual=f"{p.period_month:02d}/{p.period_year}"),
+    ]
+
+
+def check_fields(p: Payslip, as_of: date | None = None) -> list[Finding]:
+    findings = arithmetic(p) + identifiers(p) + dates(p) + year_to_date(p) + income_tax(p)
+    if as_of is not None:
+        findings += freshness(p, as_of)
     rates = RATES.get(p.period_year)
     if rates is None:
         findings.append(Finding(rule_id="SV_SKIP", severity="info", passed=True,

@@ -2,6 +2,7 @@
 
 import argparse
 import sys
+from datetime import date
 
 from .engine import inspect_pdf
 from .extract import ExtractionError, pdf_text, redact_for_ai
@@ -39,7 +40,7 @@ def main() -> int:
         print(f"\n— {len(redacted.mapping)} Werte lokal ersetzt, Zuordnung verlässt den Rechner nicht.")
         return 0
 
-    _, report = inspect_pdf(args.pdf, args.name, web=not args.offline)
+    _, report = inspect_pdf(args.pdf, args.name, web=not args.offline, as_of=date.today())
     print(f"Urteil: {LABEL[report.verdict]}\n")
     for f in sorted(report.findings, key=lambda f: (f.passed, f.severity != "hard")):
         if f.severity == "info" and f.passed:

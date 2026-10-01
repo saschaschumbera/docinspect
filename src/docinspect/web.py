@@ -6,6 +6,7 @@ Läuft bewusst nur auf 127.0.0.1: Abrechnungen sind hochsensibel.
 """
 
 import tempfile
+from datetime import date
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -36,7 +37,7 @@ def check(file: UploadFile = File(...), name: str = Form(...), web: bool = Form(
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "abrechnung.pdf"
         path.write_bytes(data)
-        payslip, report = inspect_pdf(path, [name], web=web)
+        payslip, report = inspect_pdf(path, [name], web=web, as_of=date.today())
 
     # Angezeigt wird genau der Text, der an das Modell ging — oder nichts, wenn nichts versendet wurde.
     sent = report.sent_to_ai
