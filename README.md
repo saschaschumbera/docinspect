@@ -135,4 +135,4 @@ pytest
 1. ✅ Regelwerk, PDF-Forensik, synthetisches Eval-Set
 2. ✅ KI-Extraktion + Belegprüfung; Realitätscheck auf Mustern echter Lohnprogramme
 3. ✅ Arbeitgeber-Recherche, Pseudonymisierung fail-closed, OCR für Scans
-4. ✅ Lokale Web-Oberfläche · Case Study
+4. ✅ Lokale Web-Oberfläche, Case Study (sascha-schumbera.dev/case-studies/docinspect)
