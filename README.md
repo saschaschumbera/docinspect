@@ -57,6 +57,9 @@ Zwei Cloud-Aufrufe gibt es: die KI-Extraktion und die Arbeitgeber-Recherche.
 | Datumsangaben | Eintritt nicht nach dem Abrechnungsmonat, Erstellung nicht davor | hart |
 | Jahreswerte | Jahresbrutto ≥ Monatsbrutto; laufendes Brutto passt zum Jahresdurchschnitt (Einmalzahlungen herausgerechnet, Gesamt- oder SV-Brutto als Basis) | hart / weich |
 | PDF-Forensik | überdeckter Text unter nachträglich gezeichneten weißen Flächen, Beträge in abweichender Schrift, inkrementelle Nachspeicherung | hart / weich |
+| Zeichen-Geometrie | Beträge einer Spalte mit abweichender Schriftgröße, rechter Kante oder Zeilengrundlinie | weich |
+| Dateistruktur | nachträglich angehängte Inhaltsblöcke; dieselbe Schrift im selben Schnitt mehrfach eingebettet | weich |
+| Scan-Pixel | übermalte Flächen, die heller sind als das Papier (nur bei sichtbarem Papierton, ohne Seitenränder) | weich |
 | Arbeitgeber | online belegbar (Website, kununu, LinkedIn, Handelsregister) — jede genannte Quelle wird selbst abgerufen; Anschrift stimmig | weich |
 | Extraktion | jeder ausgelesene Betrag, jedes Datum, jede Kennung steht im Dokument (auch DATEV-Schreibweisen wie `67940`, `011074`) | weich |
 | Prompt-Injection | für Menschen unsichtbarer Text (Darstellungsmodus, Transparenz, Kontrast zum Hintergrund) wird nicht an die KI gegeben; Dokumente mit Formulierungen, die sich an eine KI richten, gehen gar nicht an die KI | weich |
@@ -88,6 +91,21 @@ mit festem Modell (`gpt-6-sol`).
 
 „Gute Fälschungen“ rechnen alle Werte konsistent neu — das kann keine Plausibilitätsprüfung leisten
 (→ Abgleich mit Kontoauszug). Details: [`results.md`](eval/results.md), [`results_extraction.md`](eval/results_extraction.md)
+
+### Forensik im Detail
+
+| Fälschung | Was der Fälscher tut | Was bleibt | erkannt |
+|---|---|---|---|
+| naiv bearbeitet (`overlay_edit`) | Wert mit weißem Kasten überdeckt, neuer Wert in Standardschrift | verdeckter Originalwert, fremde Schrift, kleinere Schriftgröße, angehängter Inhalt, doppelte Schrift | **5/5** (ROT) |
+| sorgfältig bearbeitet (`careful_edit`) | alter Text entfernt, gleiche Schrift und Größe, exakt rechtsbündig, alle Werte stimmig | angehängter Inhaltsblock, Schrift ein zweites Mal eingebettet | **5/5** (GELB) — vorher GRÜN |
+| Scan mit Weiß übermalt | im Bildprogramm übermalt, Ziffern neu geschrieben | Fläche heller als das Papier | **10/10**, 0/10 Fehlalarme (`eval/run_scans.py`) |
+| Scan mit Papierfarbe übermalt / Ziffer geklont | Pipette bzw. Copy & Paste | — | 0/10 — siehe Grenzen |
+| komplett neu erzeugt (`skilled`) | alle Werte stimmig, Dokument neu erstellt | keine Bearbeitungsspur | 0/5 — siehe Grenzen |
+
+Keine der Forensik-Regeln schlägt auf den 30 echten synthetischen Abrechnungen oder den 9 Mustern echter
+Lohnprogramme an. Gemessen und bewusst **nicht** gebaut: Zeichenabstände (beim sorgfältigen Fälscher identisch
+mit dem Original), Klon-Erkennung über Rauschmuster und Kantenschärfe bei Scans (trennten nach JPEG-Kompression
+nicht zuverlässig).
 
 ### 2. Realitätscheck — Muster echter Lohnprogramme
 
@@ -139,6 +157,7 @@ python eval/run_eval.py [--extract]  # Synthetik (Ground Truth / mit KI-Extrakti
 python eval/run_samples.py           # Realitätscheck (PDFs lokal in data/samples/)
 python eval/run_employer.py          # Arbeitgeber-Recherche
 python eval/run_injection.py         # Prompt-Injection (3 präparierte Abrechnungen)
+python eval/run_scans.py             # Pixel-Forensik auf simulierten Scans
 python eval/check_isolation.py       # Agent kann keine lokalen Dateien lesen
 pytest
 ```
@@ -156,7 +175,10 @@ Texts vor und nach den Korrekturen zeigte genau ein betroffenes Muster (die Kont
 ## Grenzen (bewusst)
 
 - Lohnsteuer wird nicht nachgerechnet (geplant: BMF-Programmablaufplan); der Generator nähert sie nur an.
-- PDF-Forensik greift nur bei digital erzeugten PDFs; Scans werden per OCR (Tesseract) gelesen, aber nie ROT.
+- Ein komplett neu erzeugtes Dokument mit stimmigen Werten hat keine Bearbeitungsspur — dagegen hilft nur der
+  Abgleich mit dem Gehaltseingang auf dem Kontoauszug.
+- Scans: erkannt werden mit Weiß übermalte Werte; mit Papierfarbe übermalte oder geklonte Ziffern nicht. Scans werden
+  per OCR (Tesseract) gelesen und nie ROT. Die Scan-Forensik ist nur an simulierten Scans und einem echten Scan geprüft.
 - Kompakte DATEV-Datumsangaben werden nur ersetzt, wenn sie dem Geburtsdatum aus der SV-Nummer entsprechen; andere
   (z. B. Eintritt `010120`) bleiben stehen — ein allgemeines Muster dafür träfe Beträge ohne Komma.
 - Namen werden über den übergebenen Namen erkannt, nicht per NER: abweichende Schreibweisen jenseits der

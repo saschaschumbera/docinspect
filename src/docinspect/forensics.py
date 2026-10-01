@@ -252,6 +252,50 @@ def amount_geometry(doc: fitz.Document) -> Finding:
     )
 
 
+# --- Pixel-Forensik für Scans ----------------------------------------------------------------
+
+_SCAN_DPI = 200
+
+
+def _gray(page: fitz.Page):
+    import numpy as np
+    pix = page.get_pixmap(dpi=_SCAN_DPI, colorspace=fitz.csGRAY)
+    return np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width).astype(float)
+
+
+def painted_over(doc: fitz.Document) -> Finding:
+    """Übermalte Stellen in Scans: Ein Scan hat nie reines Weiß, Papier ist leicht grau. Wer einen Wert
+    in einem Bildprogramm mit Weiß übermalt, hinterlässt Flächen, die heller sind als das Papier.
+    Nur bei sichtbarem Papierton (sonst kein Kontrast) und ohne Seitenränder (Scannerdeckel)."""
+    import numpy as np
+    tile, spots = 12, []
+    for number, page in enumerate(doc, 1):
+        if not is_scan(page, page_visible_text(page)):
+            continue
+        img = _gray(page)
+        paper = float(np.median(img))
+        if paper > 248:
+            continue  # Papier bereits weiß — übermalte Flächen wären nicht unterscheidbar
+        h, w = img.shape
+        bright = []
+        for y in range(int(h * 0.05), int(h * 0.95) - tile, tile):
+            for x in range(int(w * 0.05), int(w * 0.95) - tile, tile):
+                block = img[y:y + tile, x:x + tile]
+                background = block[block > paper - 30]
+                if background.size > 0.6 * block.size and np.median(background) > paper + 9:
+                    bright.append((x, y))
+        if len(bright) >= 3:
+            xs, ys = [b[0] for b in bright], [b[1] for b in bright]
+            k = 72 / _SCAN_DPI
+            spots.append(f"Seite {number}: {len(bright)} zu helle Flächen um x={min(xs) * k:.0f}–{(max(xs) + tile) * k:.0f} pt, "
+                         f"y={min(ys) * k:.0f}–{(max(ys) + tile) * k:.0f} pt")
+    return Finding(
+        rule_id="SCAN_UEBERMALT", severity="soft", passed=not spots,
+        message="Keine Flächen im Scan, die heller sind als das Papier (übermalte Werte)",
+        actual="; ".join(spots) if spots else None,
+    )
+
+
 def analyze_pdf(path: str | Path) -> list[Finding]:
     raw = Path(path).read_bytes()
     try:
@@ -264,4 +308,4 @@ def analyze_pdf(path: str | Path) -> list[Finding]:
             return [Finding(rule_id="PDF_ZUGRIFF", severity="soft", passed=False,
                             message="PDF ist passwortgeschützt — ungeschützte Fassung anfordern")]
         return [covered_text(doc), invisible_text(doc), amount_fonts(doc), amount_geometry(doc),
-                duplicate_fonts(doc), appended_content(doc), incremental_updates(raw)]
+                duplicate_fonts(doc), appended_content(doc), painted_over(doc), incremental_updates(raw)]
