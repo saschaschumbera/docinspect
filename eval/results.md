@@ -1,4 +1,4 @@
-# Eval Meilenstein 1 — Regeln + PDF-Forensik (perfekte Extraktion)
+# Eval — Regeln + PDF-Forensik (perfekte Extraktion)
 
 65 synthetische Abrechnungen. *Erkannt* = Urteil GELB oder ROT.
 

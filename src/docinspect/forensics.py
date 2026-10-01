@@ -35,24 +35,38 @@ def _overlap_ratio(a: fitz.Rect, b: fitz.Rect) -> float:
     return inter.get_area() / a.get_area()
 
 
-def covered_text(doc: fitz.Document) -> Finding:
-    hidden = []
-    for page in doc:
-        fills = [
-            d for d in page.get_drawings()
-            if d.get("fill") and all(c >= _WHITE for c in d["fill"][:3]) and "f" in (d.get("type") or "")
-        ]
-        if not fills:
+def _spans(page: fitz.Page) -> list[tuple[dict, bool]]:
+    """Alle Textspans der Seite mit Markierung, ob sie später weiß überdeckt wurden."""
+    fills = [
+        d for d in page.get_drawings()
+        if d.get("fill") and all(c >= _WHITE for c in d["fill"][:3]) and "f" in (d.get("type") or "")
+    ]
+    out = []
+    for span in page.get_texttrace():
+        if not _span_text(span):
             continue
-        for span in page.get_texttrace():
-            text = _span_text(span)
-            if not text:
+        rect = fitz.Rect(span["bbox"])
+        covered = any(d["seqno"] > span["seqno"] and _overlap_ratio(rect, d["rect"]) > 0.5 for d in fills)
+        out.append((span, covered))
+    return out
+
+
+def visible_text(doc: fitz.Document) -> str:
+    """Text, wie ihn ein Mensch sieht: ohne überdeckte Spans, zeilenweise nach Position."""
+    pages = []
+    for page in doc:
+        rows: dict[int, list[tuple[float, str]]] = {}
+        for span, covered in _spans(page):
+            if covered:
                 continue
-            rect = fitz.Rect(span["bbox"])
-            for d in fills:
-                if d["seqno"] > span["seqno"] and _overlap_ratio(rect, d["rect"]) > 0.5:
-                    hidden.append(text)
-                    break
+            x0, _, _, y1 = span["bbox"]
+            rows.setdefault(round(y1 / 3), []).append((x0, _span_text(span)))
+        pages.append("\n".join("  ".join(t for _, t in sorted(rows[k])) for k in sorted(rows)))
+    return "\n".join(pages)
+
+
+def covered_text(doc: fitz.Document) -> Finding:
+    hidden = [_span_text(span) for page in doc for span, covered in _spans(page) if covered]
     return Finding(
         rule_id="PDF_VERDECKT", severity="hard", passed=not hidden,
         message="Kein Text wird von nachträglich gezeichneten weißen Flächen verdeckt",

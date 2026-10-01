@@ -23,6 +23,10 @@ def _eur(x: Decimal) -> str:
     return f"{x:.2f} €"
 
 
+def _pct(x: Decimal) -> str:
+    return f"{(x * 100).normalize():f}".replace(".", ",") + " %"
+
+
 def _close(a: Decimal, b: Decimal) -> bool:
     return abs(a - b) <= TOL
 
@@ -61,9 +65,9 @@ def social_security(p: Payslip, r: SvRates) -> list[Finding]:
     rv, av = _cents(base_rv * r.rv_an), _cents(base_rv * r.av_an)
     out = [
         Finding(rule_id="SV_RV", severity="hard", passed=_close(rv, p.rv_an),
-                message=f"RV-Beitrag = {r.rv_an * 100}% von {_eur(base_rv)}", expected=_eur(rv), actual=_eur(p.rv_an)),
+                message=f"RV-Beitrag = {_pct(r.rv_an)} von {_eur(base_rv)}", expected=_eur(rv), actual=_eur(p.rv_an)),
         Finding(rule_id="SV_AV", severity="hard", passed=_close(av, p.av_an),
-                message=f"AV-Beitrag = {r.av_an * 100}% von {_eur(base_rv)}", expected=_eur(av), actual=_eur(p.av_an)),
+                message=f"AV-Beitrag = {_pct(r.av_an)} von {_eur(base_rv)}", expected=_eur(av), actual=_eur(p.av_an)),
     ]
 
     if p.kv_an == 0 and p.pv_an == 0:
@@ -80,7 +84,7 @@ def social_security(p: Payslip, r: SvRates) -> list[Finding]:
     lo, hi = _cents(base_kv * (r.kv_an_base + zmin / 2)), _cents(base_kv * (r.kv_an_base + zmax / 2))
     out.append(Finding(
         rule_id="SV_KV", severity="hard", passed=lo - TOL <= p.kv_an <= hi + TOL,
-        message=f"KV-Beitrag = {r.kv_an_base * 100}% + halber Zusatzbeitrag ({zmin * 100}–{zmax * 100}%) von {_eur(base_kv)}",
+        message=f"KV-Beitrag = {_pct(r.kv_an_base)} + halber Zusatzbeitrag ({_pct(zmin)} – {_pct(zmax)}) von {_eur(base_kv)}",
         expected=f"{_eur(lo)} – {_eur(hi)}", actual=_eur(p.kv_an),
     ))
 
