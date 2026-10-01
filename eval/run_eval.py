@@ -18,7 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from docinspect.engine import check, check_extracted  # noqa: E402
-from docinspect.extract import ExtractionError, extract_raw  # noqa: E402
+from docinspect.extract import (PROMPT, SCHEMA, ExtractionError, extract_from_redacted, pdf_text,  # noqa: E402
+                                redact_for_ai)
 from docinspect.models import Payslip  # noqa: E402
 
 DATA = ROOT / "data" / "synthetic"
@@ -26,13 +27,20 @@ CACHE = ROOT / "data" / "extracted"
 
 
 def _extract_cached(meta: dict) -> dict | None:
-    # Cache an den PDF-Inhalt gebunden: Ändert sich der Generator, werden die Lesungen nicht wiederverwendet.
-    digest = hashlib.sha256((DATA / f"{meta['id']}.pdf").read_bytes()).hexdigest()[:12]
-    path = CACHE / f"{meta['id']}_{digest}.json"
+    # Cache an genau das gebunden, was die KI sieht (pseudonymisierter Text, Prompt, Schema) — nicht an die
+    # PDF-Datei, deren Metadaten sich bei jedem Neuerzeugen ändern. Ändert sich Generator oder Prompt,
+    # wird neu ausgelesen; sonst nicht.
+    try:
+        redacted = redact_for_ai(pdf_text(DATA / f"{meta['id']}.pdf"), [meta["visible"]["employee_name"]])
+    except ExtractionError as e:
+        print(f"  {meta['id']}: {e}", file=sys.stderr)
+        return None
+    key = json.dumps([redacted.text, PROMPT, SCHEMA], ensure_ascii=False, sort_keys=True)
+    path = CACHE / f"{meta['id']}_{hashlib.sha256(key.encode()).hexdigest()[:12]}.json"
     if path.exists():
         return json.loads(path.read_text(encoding="utf-8"))
     try:
-        raw = extract_raw(DATA / f"{meta['id']}.pdf", [meta["visible"]["employee_name"]])
+        raw = extract_from_redacted(redacted)
     except ExtractionError as e:
         print(f"  {meta['id']}: {e}", file=sys.stderr)
         return None

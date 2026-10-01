@@ -97,7 +97,7 @@ def _name_parts(names: list[str]) -> list[str]:
                 variants |= {v.replace(a, b).replace(a.upper(), b.capitalize()) for v in variants}
                 variants |= {v.replace(b, a).replace(b.capitalize(), a.upper()) for v in variants}
             parts |= variants
-    return sorted(parts, key=len, reverse=True)
+    return sorted(parts, key=lambda s: (-len(s), s))  # feste Reihenfolge → reproduzierbare Platzhalter
 
 
 def _name_regex(part: str) -> re.Pattern:

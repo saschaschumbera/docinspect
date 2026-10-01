@@ -84,16 +84,16 @@ mit festem Modell (`gpt-6-sol`).
 80 Abrechnungen (30 echt, 50 manipuliert in 10 Varianten, 3 Layouts). Die Lohnsteuer der echten Abrechnungen
 berechnet der Generator nach dem amtlichen Programmablaufplan.
 
-| | Ground Truth (Obergrenze) | Gesamter Ablauf mit KI-Extraktion¹ |
+| | Ground Truth (Obergrenze) | Gesamter Ablauf mit KI-Extraktion |
 |---|---|---|
-| Felder korrekt extrahiert (mit Pseudonymisierung) | – | **1820/1820** |
-| Erkennbare Manipulationen erkannt | **45/45** | 30/30 |
-| Echte Abrechnungen mit Hinweis | 1/30 (GELB, große Gehaltserhöhung) | 1/30 |
-| Echte Abrechnungen fälschlich ROT | 0 | 0 |
+| Felder korrekt extrahiert (mit Pseudonymisierung) | – | **2400/2400** |
+| Erkennbare Manipulationen erkannt | 45/45 | **45/45** |
+| Echte Abrechnungen mit Hinweis | 1/30 (GELB, große Gehaltserhöhung) | **1/30** |
+| Echte Abrechnungen fälschlich ROT | 0 | **0** |
 | „Gute Fälschungen“ erkannt | 0/5 | 0/5 |
 
-¹ gemessen auf der früheren Fassung des Sets (65 Abrechnungen, ohne die drei neuen Fälscher-Typen und mit
-genäherter Lohnsteuer); nicht neu gelaufen, um das Codex-Kontingent zu schonen.
+Gelegentliche Aussetzer des Modells kommen vor: In einem Zwischenlauf ließ es bei einem Dokument trotz
+beschrifteter Platzhalter alle Personenfelder leer — Ergebnis GELB (fehlende Kennungen), kein Fehlurteil.
 
 „Gute Fälschungen“ (`skilled`) rechnen alle Werte einschließlich der Lohnsteuer amtlich korrekt neu und erzeugen
 das Dokument mit derselben Software wie das Original — das kann keine Prüfung des Dokuments allein leisten
@@ -128,6 +128,7 @@ Quellen in [`samples.md`](eval/samples.md), Ergebnis in [`results_samples.md`](e
 - Scan (Bild-PDF, DATEV 2009): per OCR gelesen, pseudonymisiert, GELB — u. a. weil das Modell die Lohnsteuer
   zweier Zeilen addierte statt sie zu übernehmen; die Belegprüfung fing es ab.
 - Alle Läufe mit Pseudonymisierung: an Codex gingen nur Platzhalter.
+- Der ausgewiesene Lohnsteuer-Jahresausgleich der DATEV-Abrechnung (0,26 €) wird korrekt ausgelesen.
 - **Lohnsteuer-Rechenwerk an zwei echten DATEV-Abrechnungen 12/2025 validiert:** 1.058,58 € centgenau; bei der
   zweiten 679,66 € = gedruckte 679,40 € + ausgewiesener Jahresausgleich 0,26 €, Kirchensteuer ebenso. Beide sind
   feste Testfälle ([`tests/test_lohnsteuer.py`](tests/test_lohnsteuer.py)). Die übrigen Muster stammen aus
@@ -190,9 +191,11 @@ Ein zweites Review nach Lohnsteuer- und Herkunftsprüfung fand 10 Punkte; die 7 
 und behoben ([`tests/test_review_findings_2.py`](tests/test_review_findings_2.py)): u. a. Erzeuger-Regex traf
 virtuelle Drucker („CutePDF Writer“), Altersentlastung für am 1. Januar Geborene, Steuerbasis ohne
 ausgewiesenes Steuer-Brutto, und ein Extraktions-Cache, der nach Änderungen am Generator veraltete Lesungen
-lieferte — er ist jetzt an den PDF-Inhalt gebunden. Der Review-Vorschlag, Dezember-Abweichungen pauschal nur als
+lieferte — er ist jetzt an genau den Text gebunden, den die KI sieht (samt Prompt). Der Review-Vorschlag, Dezember-Abweichungen pauschal nur als
 Hinweis zu werten, hätte 2 von 5 handgerechneten Fälschungen durchgelassen; stattdessen wird ein ausgewiesener
-Lohnsteuer-Jahresausgleich mit ausgelesen.
+Lohnsteuer-Jahresausgleich mit ausgelesen. Der anschließende Neulauf deckte zwei weitere Fehler auf: Der
+Generator schrieb bei `careful_edit` von 0 gestiegene Soli-/Kirchensteuerwerte nicht ins PDF (die KI las
+korrekt „0,00“, die Wahrheit war falsch), und die Platzhalter-Nummern hingen vom Hash-Seed des Prozesses ab.
 
 ## Grenzen (bewusst)
 

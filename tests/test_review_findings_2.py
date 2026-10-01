@@ -98,3 +98,17 @@ def test_07_hand_fake_scales_all_taxes():
 def test_08_freshness_expected_text():
     (_, aktuell) = freshness(_datev_a(), date(2026, 3, 1))
     assert aktuell.expected.startswith("ab ")
+
+
+# Beim Eval-Neulauf gefunden: Platzhalter-Nummern hingen vom Hash-Seed des Prozesses ab
+# (gleich lange Namensteile in Mengen-Reihenfolge) — der Text an die KI war nicht reproduzierbar.
+def test_placeholders_independent_of_hash_seed():
+    import os
+    import subprocess
+    import sys
+    code = ("from docinspect.pseudonymize import pseudonymize;"
+            "print(pseudonymize('Name Anna Berg, Berg Anna', ['Anna Berg']).text)")
+    outputs = {subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
+                              env={**os.environ, "PYTHONHASHSEED": str(seed), "PYTHONPATH": "src"}).stdout
+               for seed in range(1, 9)}
+    assert len(outputs) == 1

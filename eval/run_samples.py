@@ -6,6 +6,7 @@ Echte Muster sollten nie ROT werden — außer durch belegbare Eigenheiten (z. B
     python eval/run_samples.py      # schreibt eval/results_samples.md
 """
 
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -16,7 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from docinspect.engine import check_extracted  # noqa: E402
-from docinspect.extract import ExtractionError, extract_raw  # noqa: E402
+from docinspect.extract import (PROMPT, SCHEMA, ExtractionError, extract_from_redacted, pdf_text,  # noqa: E402
+                                redact_for_ai)
 
 SAMPLES = ROOT / "data" / "samples"
 CACHE = ROOT / "data" / "extracted_samples"
@@ -37,6 +39,7 @@ def first_page(path: Path) -> Path:
         out = CACHE / f"{path.stem}.p1.pdf"
         single = fitz.open()
         single.insert_pdf(doc, from_page=0, to_page=0)
+        single.set_metadata(doc.metadata)  # Herkunft (PDF_ERZEUGER) muss erhalten bleiben
         single.save(out)
         return out
 
@@ -49,17 +52,21 @@ def main() -> None:
         if pdf.name in SKIP:
             continue
         page = first_page(pdf)
-        cache = CACHE / f"{pdf.stem}.json"
-        if cache.exists():
-            raw = json.loads(cache.read_text(encoding="utf-8"))
-        else:
-            try:
-                raw = extract_raw(page, [NAMES.get(pdf.stem, "")])
-            except ExtractionError as e:
-                out += [f"## {pdf.stem} — keine automatische Prüfung", "", f"- {e}", ""]
-                continue
-            cache.write_text(json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8")
-        payslip, report = check_extracted(raw, page)
+        try:
+            text = pdf_text(page)
+            redacted = redact_for_ai(text, [NAMES.get(pdf.stem, "")])
+            # Cache an das gebunden, was die KI sieht — ändern sich Pseudonymisierung oder Prompt, wird neu gelesen.
+            key = json.dumps([redacted.text, PROMPT, SCHEMA], ensure_ascii=False, sort_keys=True)
+            cache = CACHE / f"{pdf.stem}_{hashlib.sha256(key.encode()).hexdigest()[:12]}.json"
+            if cache.exists():
+                raw = json.loads(cache.read_text(encoding="utf-8"))
+            else:
+                raw = extract_from_redacted(redacted)
+                cache.write_text(json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8")
+        except ExtractionError as e:
+            out += [f"## {pdf.stem} — keine automatische Prüfung", "", f"- {e}", ""]
+            continue
+        payslip, report = check_extracted(raw, page, text)
         head = f"{raw.get('period_month')}/{raw.get('period_year')}, Brutto {raw.get('brutto')}, Netto {raw.get('netto')}"
         out += [f"## {pdf.stem} — {report.verdict}", "", f"Extrahiert: {head}", ""]
         for f in report.failed:

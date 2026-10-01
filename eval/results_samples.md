@@ -23,10 +23,11 @@ Extrahiert: 12/2025, Brutto 5.973,80, Netto 4.212,90
 
 Extrahiert: 12/2009, Brutto 1.968,00, Netto 1.299,17
 
-- **ARITH_NETTO** (soft): Netto = Brutto − Steuern − SV-Beiträge — beruht auf nicht belegtem Wert, manuell prüfen — Soll: 1.293,57 € · Ist: 1.299,17 €
+- **ARITH_NETTO** (soft): Netto = Brutto − Steuern − SV-Beiträge — beruht auf nicht belegtem Wert, manuell prüfen — Soll: 1.288,57 € · Ist: 1.299,17 €
 - **ARITH_AUSZAHLUNG** (soft): Auszahlung = Netto − sonstige Abzüge — Scan: OCR-Lesefehler möglich, gegen das Original prüfen — Soll: 1.259,17 € · Ist: 1.254,17 €
 - **ID_STEUER** (soft): Steuer-ID fehlt — Soll: – · Ist: –
-- **EXTRAKT_BELEGT** (soft): Jeder ausgelesene Wert steht wörtlich im Dokument (Schutz vor Lese-/Halluzinationsfehlern) — Soll: – · Ist: lohnsteuer=238,66, soli=13,17, kirchensteuer=19,09, kv_an=155,48, pv_an=24,15, rv_an=196,32, av_an=27,56, ytd_brutto=25.490,00
+- **EXTRAKT_BELEGT** (soft): Jeder ausgelesene Wert steht wörtlich im Dokument (Schutz vor Lese-/Halluzinationsfehlern) — Soll: – · Ist: lohnsteuer=238,66, soli=13,17, kirchensteuer=19,09, kv_an=160,48, pv_an=24,15, rv_an=196,32, av_an=27,56
+- **PDF_ERZEUGER** (soft): Dokument stammt nicht aus einer Textverarbeitung, einem Grafikprogramm oder PDF-Editor — Soll: – · Ist: erzeugt/bearbeitet mit: InDesign
 
 ## haufe_2017 — GREEN
 
@@ -58,5 +59,4 @@ Extrahiert: 1/2015, Brutto 3.236,00, Netto 2.059,81
 Extrahiert: 1/2011, Brutto 490,00, Netto 388,93
 
 - **ID_STEUER** (soft): Steuer-ID fehlt — Soll: – · Ist: –
-- **ID_SV** (soft): SV-Nummer fehlt — Soll: – · Ist: –
 

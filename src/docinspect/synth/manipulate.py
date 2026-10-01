@@ -106,29 +106,38 @@ def _font_file(layout: str) -> str:
     return next(p for p in _FONT_CANDIDATES[LAYOUTS[layout]] if Path(p).exists())
 
 
+_ZERO_LABELS = {"soli": "Solidaritätszuschlag", "kirchensteuer": "Kirchensteuer"}
+
+
 def careful_edit(src_pdf: Path, dst_pdf: Path, p: Payslip, spec: Spec, layout: str, rng: Random) -> Payslip:
     """Sorgfältiger Fälscher: Alle Werte stimmig hochgerechnet (wie skilled), dann im echten PDF
     ersetzt — alter Text entfernt statt weiß überdeckt, neuer Text in derselben Schrift und Größe,
     exakt rechtsbündig auf der alten Grundlinie, vollständig neu gespeichert. Regeln und die
     bisherige Forensik (verdeckter Text, fremde Schrift, Nachspeicherung) greifen hier nicht."""
     new = skilled(spec, rng)
-    changes = {}
+    changes, zero_rows = {}, {}
     for field in ("brutto", "lohnsteuer", "soli", "kirchensteuer", "kv_an", "pv_an", "rv_an", "av_an",
                   "netto", "auszahlung", "ytd_brutto"):
         old_v, new_v = getattr(p, field), getattr(new, field)
         if old_v != new_v and old_v:
             changes[de_amount(old_v)] = de_amount(new_v)
+        elif old_v != new_v:
+            # "0,00" steht mehrfach im Dokument — Nullwerte über die Beschriftung ihrer Zeile finden
+            # (durch die Erhöhung können Soli und Kirchensteuer von 0 auf einen Betrag steigen).
+            zero_rows[_ZERO_LABELS[field]] = de_amount(new_v)
 
     font_file = _font_file(layout)
     font = fitz.Font(fontfile=font_file)
     doc = fitz.open(src_pdf)
     page = doc[0]
+    spans = [("".join(chr(c[0]) for c in span["chars"]).strip(), span) for span in page.get_texttrace()]
+    row_values = {round(span["chars"][0][2][1]): zero_rows[text] for text, span in spans if text in zero_rows}
     targets = []
-    for span in page.get_texttrace():
-        text = "".join(chr(c[0]) for c in span["chars"]).strip()
-        if text in changes:
-            origin_y = span["chars"][0][2][1]
-            targets.append((fitz.Rect(span["bbox"]), span["size"], origin_y, changes[text]))
+    for text, span in spans:
+        origin_y = span["chars"][0][2][1]
+        new_text = changes.get(text) or (row_values.get(round(origin_y)) if text == "0,00" else None)
+        if new_text:
+            targets.append((fitz.Rect(span["bbox"]), span["size"], origin_y, new_text))
     for rect, *_ in targets:
         page.add_redact_annot(rect, fill=None, cross_out=False)
     page.apply_redactions(images=fitz.PDF_REDACT_IMAGE_NONE, graphics=fitz.PDF_REDACT_LINE_ART_NONE)
