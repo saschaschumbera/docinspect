@@ -35,19 +35,29 @@ def _overlap_ratio(a: fitz.Rect, b: fitz.Rect) -> float:
     return inter.get_area() / a.get_area()
 
 
-def _spans(page: fitz.Page) -> list[tuple[dict, bool]]:
-    """Alle Textspans der Seite mit Markierung, ob sie später weiß überdeckt wurden."""
-    fills = [
-        d for d in page.get_drawings()
-        if d.get("fill") and all(c >= _WHITE for c in d["fill"][:3]) and "f" in (d.get("type") or "")
-    ]
+def _is_white(color) -> bool:
+    return bool(color) and all(c >= _WHITE for c in color[:3])
+
+
+def _spans(page: fitz.Page) -> list[tuple[dict, bool, bool]]:
+    """Alle Textspans der Seite mit zwei Markierungen:
+    covered   — später von einer weißen Fläche überdeckt (Wert "überklebt")
+    invisible — für Menschen unsichtbar: Darstellungsmodus 3, transparent, winzig oder weiße
+                Schrift ohne farbigen Hintergrund. Versteckter Text könnte Anweisungen an die KI
+                oder erfundene Werte enthalten, die sonst sogar die Belegprüfung bestünden."""
+    fills = [d for d in page.get_drawings() if d.get("fill") and "f" in (d.get("type") or "")]
+    white_fills = [d for d in fills if _is_white(d["fill"])]
+    colored_fills = [d for d in fills if not _is_white(d["fill"])]
     out = []
     for span in page.get_texttrace():
         if not _span_text(span):
             continue
         rect = fitz.Rect(span["bbox"])
-        covered = any(d["seqno"] > span["seqno"] and _overlap_ratio(rect, d["rect"]) > 0.5 for d in fills)
-        out.append((span, covered))
+        covered = any(d["seqno"] > span["seqno"] and _overlap_ratio(rect, d["rect"]) > 0.5 for d in white_fills)
+        on_color = any(d["seqno"] < span["seqno"] and _overlap_ratio(rect, d["rect"]) > 0.5 for d in colored_fills)
+        invisible = (span["type"] == 3 or span.get("opacity", 1) < 0.05 or span["size"] < 1
+                     or (_is_white(span["color"]) and not on_color))
+        out.append((span, covered, invisible))
     return out
 
 
@@ -73,7 +83,8 @@ def page_visible_text(page: fitz.Page) -> str:
     gehören. Der darübergeschriebene neue Wert bleibt erhalten, weil er nicht Teil
     des verdeckten Textes ist.
     """
-    hidden = [(fitz.Rect(span["bbox"]), _span_text(span)) for span, covered in _spans(page) if covered]
+    hidden = [(fitz.Rect(span["bbox"]), _span_text(span)) for span, covered, invisible in _spans(page)
+              if covered or invisible]
     words = [w for w in page.get_text("words")
              if not any(w[4] in text and _overlap_ratio(fitz.Rect(w[:4]), r) > 0.5 for r, text in hidden)]
     return lines_from_words(words)
@@ -83,8 +94,19 @@ def visible_text(doc: fitz.Document) -> str:
     return "\n".join(page_visible_text(page) for page in doc)
 
 
+def invisible_text(doc: fitz.Document) -> Finding:
+    # Gescannte Seiten tragen oft eine unsichtbare OCR-Textebene über dem Bild — dort normal.
+    hidden = [_span_text(span) for page in doc if not page.get_images()
+              for span, _, invisible in _spans(page) if invisible]
+    return Finding(
+        rule_id="PDF_UNSICHTBAR", severity="soft", passed=not hidden,
+        message="Kein für Menschen unsichtbarer Text im Dokument (wird nicht an die KI gegeben)",
+        actual=", ".join(hidden)[:300] if hidden else None,
+    )
+
+
 def covered_text(doc: fitz.Document) -> Finding:
-    hidden = [_span_text(span) for page in doc for span, covered in _spans(page) if covered]
+    hidden = [_span_text(span) for page in doc for span, covered, _ in _spans(page) if covered]
     return Finding(
         rule_id="PDF_VERDECKT", severity="hard", passed=not hidden,
         message="Kein Text wird von nachträglich gezeichneten weißen Flächen verdeckt",
@@ -122,5 +144,13 @@ def incremental_updates(raw: bytes) -> Finding:
 
 def analyze_pdf(path: str | Path) -> list[Finding]:
     raw = Path(path).read_bytes()
-    with fitz.open(stream=raw, filetype="pdf") as doc:
-        return [covered_text(doc), amount_fonts(doc), incremental_updates(raw)]
+    try:
+        doc = fitz.open(stream=raw, filetype="pdf")
+    except Exception:
+        return [Finding(rule_id="PDF_ZUGRIFF", severity="soft", passed=False,
+                        message="PDF ist beschädigt oder nicht lesbar — automatische Prüfung nicht möglich")]
+    with doc:
+        if doc.needs_pass:
+            return [Finding(rule_id="PDF_ZUGRIFF", severity="soft", passed=False,
+                            message="PDF ist passwortgeschützt — ungeschützte Fassung anfordern")]
+        return [covered_text(doc), invisible_text(doc), amount_fonts(doc), incremental_updates(raw)]

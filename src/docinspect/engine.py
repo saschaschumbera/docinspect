@@ -4,7 +4,8 @@ from .employer import check_employer
 from .pseudonymize import mentions_name
 import fitz
 
-from .extract import ExtractionError, extract_raw, is_scan, pdf_text, to_payslip, unverified, verify
+from .extract import (ExtractionError, extract_raw, injection_finding, is_scan, pdf_text, to_payslip,
+                      unverified, verify)
 from .forensics import page_visible_text
 from .forensics import analyze_pdf
 from .models import Finding, Payslip, Report
@@ -57,8 +58,12 @@ def check(payslip: Payslip, pdf_path: str | Path | None = None) -> Report:
 
 
 def _scan_finding(pdf_path: str | Path) -> list[Finding]:
-    with fitz.open(pdf_path) as doc:
-        if not any(is_scan(page, page_visible_text(page)) for page in doc):
+    try:
+        doc = fitz.open(pdf_path)
+    except Exception:
+        return []
+    with doc:
+        if doc.needs_pass or not any(is_scan(page, page_visible_text(page)) for page in doc):
             return []
     return [Finding(rule_id="PDF_SCAN", severity="info", passed=True,
                     message="Bild-PDF per OCR gelesen: PDF-Forensik greift nicht, Werte wurden gegen den OCR-Text belegt")]
@@ -76,7 +81,7 @@ def check_extracted(raw: dict, pdf_path: str | Path) -> tuple[Payslip | None, Re
         return None, Report(verdict=verdict(findings), findings=findings)
     text = pdf_text(pdf_path)
     rule_findings = _downgrade(check_fields(payslip), set(unverified(raw, text)), scan=bool(scan))
-    findings = rule_findings + verify(raw, text) + findings
+    findings = rule_findings + verify(raw, text) + [injection_finding(text)] + findings
     return payslip, Report(verdict=verdict(findings), findings=findings)
 
 

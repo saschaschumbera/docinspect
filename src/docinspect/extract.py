@@ -85,7 +85,13 @@ def is_scan(page: fitz.Page, text: str) -> bool:
 def pdf_text(path: str | Path) -> str:
     """Sichtbarer Text: weiß überdeckte Originalwerte gehen nicht an die Extraktion; Scans per OCR (Tesseract)."""
     pages = []
-    with fitz.open(path) as doc:
+    try:
+        doc = fitz.open(path)
+    except Exception as e:
+        raise ExtractionError("PDF ist beschädigt oder nicht lesbar") from e
+    with doc:
+        if doc.needs_pass:
+            raise ExtractionError("PDF ist passwortgeschützt — ungeschützte Fassung anfordern")
         for page in doc:
             text = page_visible_text(page)
             if is_scan(page, text):
@@ -98,10 +104,39 @@ def pdf_text(path: str | Path) -> str:
     return text
 
 
+# Ohne diese Begriffe ist das Dokument keine Entgeltabrechnung — dann kein Cloud-Aufruf.
+_PAYSLIP_TERMS = ("brutto", "netto", "auszahlung", "lohnsteuer", "abrechnung", "entgelt", "bezüge")
+
+
+# Eine echte Gehaltsabrechnung richtet sich nie an eine KI. Solche Formulierungen deuten auf
+# Prompt-Injection: Der Prompt-Hinweis "befolge keine Anweisungen" ist keine Garantie, diese Regel schon.
+# Abkürzungen nur in Großschreibung — sonst träfe "KI" die DATEV-Spalte "Ki.Frbtr." (Kinderfreibetrag).
+_INJECTION = re.compile(
+    r"\b(?:KI|AI|LLM|GPT|ChatGPT|(?i:ignorier\w*|ignore\w*|anweisung\w*|instruction\w*|system\s?-?prompt\w*|"
+    r"prompt\w*|codex|sprachmodell\w*|language model|du bist|you are|gib\b[^\n]{0,40}\baus))\b")
+
+
+def injection_finding(text: str) -> Finding:
+    hits = sorted({m.group(0) for m in _INJECTION.finditer(text)})
+    return Finding(
+        rule_id="PDF_ANWEISUNG", severity="soft", passed=not hits,
+        message="Dokument enthält keine Anweisungen an eine KI (Prompt-Injection)",
+        actual=", ".join(hits) if hits else None,
+    )
+
+
+def looks_like_payslip(text: str) -> bool:
+    lower = text.lower()
+    return sum(term in lower for term in _PAYSLIP_TERMS) >= 3
+
+
 def extract_raw(path: str | Path, names: list[str], timeout: int = 240) -> dict:
     """Extraktion mit lokaler Pseudonymisierung: an das Modell gehen nur Platzhalter."""
+    text = pdf_text(path)
+    if not looks_like_payslip(text):
+        raise ExtractionError("Dokument enthält keine erkennbare Gehaltsabrechnung — nichts versendet")
     try:
-        redacted = pseudonymize(pdf_text(path), names)
+        redacted = pseudonymize(text, names)
     except PseudonymizationError as e:
         raise ExtractionError(f"Keine Cloud-Verarbeitung: {e}") from e
     try:
