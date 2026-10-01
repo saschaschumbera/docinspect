@@ -6,6 +6,7 @@ Extrahiert: 10/2017, Brutto 2.550,00, Netto 1.879,48
 
 - **ID_STEUER** (soft): Steuer-ID fehlt — Soll: – · Ist: –
 - **ID_SV** (soft): SV-Nummer fehlt — Soll: – · Ist: –
+- **ID_ARBEITGEBER** (soft): Name und Anschrift des Arbeitgebers fehlen (Pflichtangabe nach § 108 GewO) — Soll: – · Ist: –
 
 ## datev_2026_lngn16_a — RED
 

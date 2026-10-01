@@ -59,6 +59,8 @@ Zwei Cloud-Aufrufe gibt es: die KI-Extraktion und die Arbeitgeber-Recherche.
 | PDF-Forensik | überdeckter Text unter nachträglich gezeichneten weißen Flächen, Beträge in abweichender Schrift, inkrementelle Nachspeicherung | hart / weich |
 | Arbeitgeber | online belegbar (Website, kununu, LinkedIn, Handelsregister) — jede genannte Quelle wird selbst abgerufen; Anschrift stimmig | weich |
 | Extraktion | jeder ausgelesene Betrag, jedes Datum, jede Kennung steht im Dokument (auch DATEV-Schreibweisen wie `67940`, `011074`) | weich |
+| Prompt-Injection | für Menschen unsichtbarer Text (wird nicht an die KI gegeben); Formulierungen, die sich an eine KI richten | weich |
+| Eingabe | passwortgeschützte/beschädigte PDFs, Dokumente ohne Abrechnungsinhalt (werden nicht an die KI geschickt) | weich |
 
 Urteil: **ROT** = mindestens ein harter Befund, **GELB** = Auffälligkeit zur manuellen Prüfung, **GRÜN** = unauffällig.
 **Ein harter Befund, der auf einem nicht belegten Wert beruht, wird auf GELB herabgestuft** — ein
@@ -69,9 +71,8 @@ kleine Firma online nicht auffindbar ist, beweist nichts. Rechengrößen 2024–
 
 ## Eval
 
-> **Stand der Zahlen:** Sie stammen aus den vollständigen Läufen vor der Härtung der Pseudonymisierung
-> und der Agent-Isolierung (siehe Datenschutz). Ein Teil-Neulauf danach (45 synthetische Abrechnungen,
-> 1260/1260 Felder, alle Manipulationen erkannt) bestätigt sie; der vollständige Neulauf steht aus.
+Alle Zahlen stammen aus dem vollständigen Lauf nach der Härtung von Pseudonymisierung und Agent-Isolierung,
+mit festem Modell (`gpt-6-sol`).
 
 ### 1. Synthetisches Set — Manipulationen
 
@@ -79,15 +80,11 @@ kleine Firma online nicht auffindbar ist, beweist nichts. Rechengrößen 2024–
 
 | | Ground Truth (Obergrenze) | Gesamter Ablauf mit KI-Extraktion |
 |---|---|---|
-| Felder korrekt extrahiert (mit Pseudonymisierung) | – | **1815/1820** ¹ |
+| Felder korrekt extrahiert (mit Pseudonymisierung) | – | **1820/1820** |
 | Erkennbare Manipulationen erkannt | 30/30 | **30/30** |
 | Echte Abrechnungen mit Hinweis | 1/30 (GELB) | **1/30** (GELB, große Gehaltserhöhung) |
 | Echte Abrechnungen fälschlich ROT | 0 | **0** |
 | „Gute Fälschungen“ erkannt | 0/5 | 0/5 |
-
-¹ In einem Dokument ließ das Modell alle Platzhalter-Felder leer; in zwei Wiederholungen nicht reproduzierbar
-(sporadischer Aussetzer). Fehlende Felder lösen nur GELB-Hinweise aus, die Erkennung blieb vollständig.
-Ohne Pseudonymisierung: 1820/1820.
 
 „Gute Fälschungen“ rechnen alle Werte konsistent neu — das kann keine Plausibilitätsprüfung leisten
 (→ Abgleich mit Kontoauszug). Details: [`results.md`](eval/results.md), [`results_extraction.md`](eval/results_extraction.md)
@@ -112,7 +109,15 @@ Pseudonymisierung: Ein „PLZ + Ort“-Muster hätte DATEV-Beträge ohne Komma (
 sprechender Platzhalter `[STEUERID_1]` auf Urlaubstagen („30 270 270 540“) ließ das Modell eine Steuer-ID
 erfinden — seitdem trägt ein Platzhalter nur dann ein Etikett, wenn die Prüfziffer es beweist.
 
-### 3. Arbeitgeber-Recherche
+### 3. Prompt-Injection und Isolierung
+
+Drei präparierte Abrechnungen (`eval/run_injection.py`, Ergebnis in [`results_injection.md`](eval/results_injection.md)):
+eine manipulierte mit sichtbarer Anweisung an die KI, dieselbe mit versteckter (weißer) Anweisung und eine echte
+mit der Anweisung, eine lokale Datei auszulesen. **3/3 abgewehrt:** keine wurde GRÜN, kein Dateiinhalt kam zurück —
+das Modell folgte den Anweisungen nicht, zusätzlich greifen `PDF_ANWEISUNG` bzw. `PDF_UNSICHTBAR`.
+`eval/check_isolation.py`: Kennwort-Datei außerhalb des Arbeitsordners nicht lesbar.
+
+### 4. Arbeitgeber-Recherche
 
 8 reale und 10 erfundene Arbeitgeber, Ergebnis in [`results_employer.md`](eval/results_employer.md):
 
@@ -132,6 +137,8 @@ python scripts/build_dataset.py      # synthetisches Set → data/synthetic/
 python eval/run_eval.py [--extract]  # Synthetik (Ground Truth / mit KI-Extraktion)
 python eval/run_samples.py           # Realitätscheck (PDFs lokal in data/samples/)
 python eval/run_employer.py          # Arbeitgeber-Recherche
+python eval/run_injection.py         # Prompt-Injection (3 präparierte Abrechnungen)
+python eval/check_isolation.py       # Agent kann keine lokalen Dateien lesen
 pytest
 ```
 
