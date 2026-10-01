@@ -1,0 +1,53 @@
+"""Erzeugt das synthetische Eval-Set: echte + manipulierte Abrechnungen mit Labels.
+
+    python scripts/build_dataset.py            # → data/synthetic/
+"""
+
+import json
+import sys
+from pathlib import Path
+from random import Random
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from docinspect.synth import manipulate as m  # noqa: E402
+from docinspect.synth.calc import PROFILES, build, make_spec  # noqa: E402
+from docinspect.synth.render import LAYOUTS, render  # noqa: E402
+
+OUT = Path(__file__).resolve().parents[1] / "data" / "synthetic"
+GENUINE, PER_TYPE, SEED = 30, 5, 2026
+
+
+def main() -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    for old in OUT.glob("*"):
+        old.unlink()
+    rng = Random(SEED)
+    layouts = list(LAYOUTS)
+    items = [("genuine", None)] * GENUINE + [("manipulated", t) for t in m.MANIPULATIONS for _ in range(PER_TYPE)]
+
+    for i, (label, kind) in enumerate(items):
+        doc_id = f"{i:03d}_{kind or 'genuine'}"
+        layout = layouts[i % len(layouts)]
+        profile = PROFILES[i % len(PROFILES)] if label == "genuine" else "standard"
+        spec = make_spec(rng, profile)
+        pdf = OUT / f"{doc_id}.pdf"
+
+        if kind == "overlay_edit":
+            base = OUT / f"{doc_id}.base.pdf"
+            render(build(spec), base, layout, spec.lines)
+            visible = m.overlay_edit(base, pdf, build(spec), rng)
+            base.unlink()
+        else:
+            visible = build(spec) if kind is None else getattr(m, kind)(spec, rng)
+            lines = spec.lines if kind in (None, "bad_ids", "bad_dates") else None
+            render(visible, pdf, layout, lines)
+
+        meta = {"id": doc_id, "label": label, "manipulation": kind, "layout": layout,
+                "profile": profile, "visible": json.loads(visible.model_dump_json())}
+        (OUT / f"{doc_id}.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"{len(items)} Dokumente in {OUT}")
+
+
+if __name__ == "__main__":
+    main()

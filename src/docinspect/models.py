@@ -1,0 +1,61 @@
+from datetime import date
+from decimal import Decimal
+from typing import Literal
+
+from pydantic import BaseModel
+
+
+class Payslip(BaseModel):
+    """Die sichtbaren Werte einer Gehaltsabrechnung (das, was ein Prüfer liest)."""
+
+    employer_name: str
+    employer_address: str
+    betriebsnummer: str | None = None
+
+    employee_name: str
+    birth_date: date | None = None
+    sv_nummer: str | None = None
+    steuer_id: str | None = None
+    steuerklasse: int
+    pv_kinder: int | None = None
+    bundesland: str = ""
+
+    period_month: int
+    period_year: int
+    issue_date: date | None = None
+    entry_date: date | None = None
+
+    brutto: Decimal
+    einmalzahlungen: Decimal = Decimal("0")  # im Brutto enthalten (Bonus, Weihnachtsgeld …)
+    lohnsteuer: Decimal
+    soli: Decimal = Decimal("0")
+    kirchensteuer: Decimal = Decimal("0")
+    kv_an: Decimal
+    pv_an: Decimal
+    rv_an: Decimal
+    av_an: Decimal
+    netto: Decimal
+    sonstige_abzuege: Decimal = Decimal("0")
+    auszahlung: Decimal
+    ytd_brutto: Decimal | None = None
+
+
+Severity = Literal["hard", "soft", "info"]
+
+
+class Finding(BaseModel):
+    rule_id: str
+    severity: Severity
+    passed: bool
+    message: str
+    expected: str | None = None
+    actual: str | None = None
+
+
+class Report(BaseModel):
+    verdict: Literal["GREEN", "YELLOW", "RED"]
+    findings: list[Finding]
+
+    @property
+    def failed(self) -> list[Finding]:
+        return [f for f in self.findings if not f.passed]
