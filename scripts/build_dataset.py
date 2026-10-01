@@ -25,8 +25,12 @@ def main() -> None:
     rng = Random(SEED)
     layouts = list(LAYOUTS)
     items = [("genuine", None)] * GENUINE + [("manipulated", t) for t in m.MANIPULATIONS for _ in range(PER_TYPE)]
+    later = [("manipulated", t) for t in m.LATER_MANIPULATIONS for _ in range(PER_TYPE)]
+    later_rng = Random(SEED + 1)
 
-    for i, (label, kind) in enumerate(items):
+    for i, (label, kind) in enumerate(items + later):
+        if i == len(items):
+            rng = later_rng
         doc_id = f"{i:03d}_{kind or 'genuine'}"
         layout = layouts[i % len(layouts)]
         profile = PROFILES[i % len(PROFILES)] if label == "genuine" else "standard"
@@ -38,6 +42,11 @@ def main() -> None:
             render(build(spec), base, layout, spec.lines)
             visible = m.overlay_edit(base, pdf, build(spec), rng)
             base.unlink()
+        elif kind == "careful_edit":
+            base = OUT / f"{doc_id}.base.pdf"
+            render(build(spec), base, layout, spec.lines)
+            visible = m.careful_edit(base, pdf, build(spec), spec, layout, rng)
+            base.unlink()
         else:
             visible = build(spec) if kind is None else getattr(m, kind)(spec, rng)
             lines = spec.lines if kind in (None, "bad_ids", "bad_dates") else None
@@ -46,7 +55,7 @@ def main() -> None:
         meta = {"id": doc_id, "label": label, "manipulation": kind, "layout": layout,
                 "profile": profile, "visible": json.loads(visible.model_dump_json())}
         (OUT / f"{doc_id}.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"{len(items)} Dokumente in {OUT}")
+    print(f"{len(items) + len(later)} Dokumente in {OUT}")
 
 
 if __name__ == "__main__":

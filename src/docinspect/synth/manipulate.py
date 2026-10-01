@@ -13,9 +13,12 @@ import fitz
 
 from ..models import Payslip
 from .calc import Spec, _cents, build, with_history
-from .render import de_amount
+from .render import _FONT_CANDIDATES, LAYOUTS, de_amount
 
 MANIPULATIONS = ["overlay_edit", "brutto_only", "brutto_netto", "ytd_stale", "bad_ids", "bad_dates", "skilled"]
+# Später ergänzt, mit eigenem Zufallsgenerator ans Ende des Sets gehängt — die ursprünglichen 65 Dokumente
+# (und die darauf gemessenen KI-Extraktionsergebnisse) bleiben dadurch bitgenau erhalten.
+LATER_MANIPULATIONS = ["careful_edit"]
 
 
 def _delta(rng: Random, brutto: Decimal) -> Decimal:
@@ -94,5 +97,43 @@ def overlay_edit(src_pdf: Path, dst_pdf: Path, p: Payslip, rng: Random) -> Paysl
         doc.saveIncr()
     else:
         doc.save(dst_pdf, garbage=3, deflate=True)
+    doc.close()
+    return new
+
+
+def _font_file(layout: str) -> str:
+    return next(p for p in _FONT_CANDIDATES[LAYOUTS[layout]] if Path(p).exists())
+
+
+def careful_edit(src_pdf: Path, dst_pdf: Path, p: Payslip, spec: Spec, layout: str, rng: Random) -> Payslip:
+    """Sorgfältiger Fälscher: Alle Werte stimmig hochgerechnet (wie skilled), dann im echten PDF
+    ersetzt — alter Text entfernt statt weiß überdeckt, neuer Text in derselben Schrift und Größe,
+    exakt rechtsbündig auf der alten Grundlinie, vollständig neu gespeichert. Regeln und die
+    bisherige Forensik (verdeckter Text, fremde Schrift, Nachspeicherung) greifen hier nicht."""
+    new = skilled(spec, rng)
+    changes = {}
+    for field in ("brutto", "lohnsteuer", "soli", "kirchensteuer", "kv_an", "pv_an", "rv_an", "av_an",
+                  "netto", "auszahlung", "ytd_brutto"):
+        old_v, new_v = getattr(p, field), getattr(new, field)
+        if old_v != new_v and old_v:
+            changes[de_amount(old_v)] = de_amount(new_v)
+
+    font_file = _font_file(layout)
+    font = fitz.Font(fontfile=font_file)
+    doc = fitz.open(src_pdf)
+    page = doc[0]
+    targets = []
+    for span in page.get_texttrace():
+        text = "".join(chr(c[0]) for c in span["chars"]).strip()
+        if text in changes:
+            origin_y = span["chars"][0][2][1]
+            targets.append((fitz.Rect(span["bbox"]), span["size"], origin_y, changes[text]))
+    for rect, *_ in targets:
+        page.add_redact_annot(rect, fill=None, cross_out=False)
+    page.apply_redactions(images=fitz.PDF_REDACT_IMAGE_NONE, graphics=fitz.PDF_REDACT_LINE_ART_NONE)
+    for rect, size, origin_y, text in targets:
+        width = font.text_length(text, fontsize=size)
+        page.insert_text((rect.x1 - width, origin_y), text, fontsize=size, fontname="Fk", fontfile=font_file)
+    doc.save(dst_pdf, garbage=3, deflate=True)
     doc.close()
     return new

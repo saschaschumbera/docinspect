@@ -6,6 +6,7 @@ Gilt nur für digital erzeugte PDFs; Scans haben keine Text-/Fontstruktur.
 """
 
 import re
+import statistics
 from collections import Counter
 from pathlib import Path
 
@@ -163,6 +164,94 @@ def incremental_updates(raw: bytes) -> Finding:
     )
 
 
+# --- Strukturspuren nachträglicher Bearbeitung -------------------------------------------------
+
+def appended_content(doc: fitz.Document) -> Finding:
+    """Werkzeuge, die Text nachträglich einfügen, hängen ihn meist als zusätzlichen Inhaltsblock an.
+    Alle geprüften Lohnprogramme (DATEV, Lexware, Abacus, Power-Lohn) erzeugen genau einen je Seite."""
+    pages = [str(i + 1) for i, page in enumerate(doc) if len(page.get_contents()) > 1]
+    return Finding(
+        rule_id="PDF_ANGEHAENGT", severity="soft", passed=not pages,
+        message="Seiteninhalt besteht aus einem Block (keine nachträglich angehängten Inhalte)",
+        actual=f"mehrere Inhaltsblöcke auf Seite {', '.join(pages)}" if pages else None,
+    )
+
+
+_FONT_SUFFIX = re.compile(r"(regular|book|normal|psmt|mt)$")
+
+
+def _font_key(basefont: str) -> str:
+    """Schriftfamilie samt Schnitt: 'AAAAAA+ArialMT' und 'Arial Regular' → 'arial', 'Arial-BoldMT' → 'arialbold'."""
+    name = re.sub(r"[\s,\-]", "", basefont.split("+", 1)[-1].lower())
+    while (shorter := _FONT_SUFFIX.sub("", name)) != name:
+        name = shorter
+    return name
+
+
+def duplicate_fonts(doc: fitz.Document) -> Finding:
+    """Dieselbe Schrift im selben Schnitt mehrfach eingebettet — typisch, wenn ein Bearbeitungsprogramm
+    für eingefügten Text die Schrift ein zweites Mal einbettet. Kommt auch bei manchen Exporten vor
+    (Word), daher nur ein Hinweis."""
+    dups = set()
+    for page in doc:
+        seen: dict[str, set[int]] = {}
+        for xref, *_rest in page.get_fonts():
+            seen.setdefault(_font_key(_rest[2]), set()).add(xref)
+        dups |= {k for k, xrefs in seen.items() if len(xrefs) > 1}
+    return Finding(
+        rule_id="PDF_SCHRIFT_DOPPELT", severity="soft", passed=not dups,
+        message="Jede Schrift ist nur einmal eingebettet",
+        actual=f"mehrfach eingebettet: {', '.join(sorted(dups))}" if dups else None,
+    )
+
+
+def _amount_geometry(page: fitz.Page) -> list[dict]:
+    """Betrag mit Schriftgröße, Grundlinie und rechter Kante der letzten Ziffer (ein DATEV-Minus dahinter zählt nicht)."""
+    out, others = [], []
+    for span, covered, invisible in _spans(page):
+        if covered or invisible:
+            continue
+        text = _span_text(span)
+        digits = [c for c in span["chars"] if chr(c[0]).isdigit()]
+        entry = {"text": text, "size": span["size"], "base": span["chars"][0][2][1],
+                 "x0": span["bbox"][0], "right": digits[-1][3][2] if digits else span["bbox"][2]}
+        (out if _AMOUNT_RE.match(text) else others).append(entry)
+    for a in out:  # Grundlinie der Beschriftung links in derselben Zeile
+        row = [o["base"] for o in others if o["x0"] < a["x0"] and abs(o["base"] - a["base"]) < 3]
+        a["label_base"] = min(row, key=lambda b: abs(b - a["base"])) if row else None
+    return out
+
+
+def amount_geometry(doc: fitz.Document) -> Finding:
+    """Computerschrift ist exakt: Beträge einer Spalte haben dieselbe Größe, enden auf derselben rechten
+    Kante und sitzen auf der Grundlinie ihrer Zeile. Ein nachträglich gesetzter Wert weicht oft ab."""
+    issues = []
+    for page in doc:
+        amounts = sorted(_amount_geometry(page), key=lambda a: a["right"])
+        columns: list[list[dict]] = []
+        for a in amounts:  # Spalten: rechte Kanten, die höchstens 2 pt auseinanderliegen
+            if columns and a["right"] - columns[-1][-1]["right"] <= 2:
+                columns[-1].append(a)
+            else:
+                columns.append([a])
+        for col in (c for c in columns if len(c) >= 3):
+            right = statistics.median(a["right"] for a in col)
+            size = statistics.median(a["size"] for a in col)
+            for a in col:
+                if abs(a["size"] - size) > 0.2:
+                    issues.append(f"{a['text']}: Schriftgröße {a['size']:.1f} statt {size:.1f}")
+                elif abs(a["right"] - right) > 0.3:
+                    issues.append(f"{a['text']}: rechte Kante {a['right'] - right:+.1f} pt neben der Spalte")
+        for a in amounts:
+            if a["label_base"] is not None and 0.5 < abs(a["base"] - a["label_base"]) < 3:
+                issues.append(f"{a['text']}: {a['base'] - a['label_base']:+.1f} pt neben der Zeilengrundlinie")
+    return Finding(
+        rule_id="PDF_GEOMETRIE", severity="soft", passed=not issues,
+        message="Beträge einer Spalte haben dieselbe Schriftgröße, rechte Kante und Zeilengrundlinie",
+        actual="; ".join(issues[:6]) if issues else None,
+    )
+
+
 def analyze_pdf(path: str | Path) -> list[Finding]:
     raw = Path(path).read_bytes()
     try:
@@ -174,4 +263,5 @@ def analyze_pdf(path: str | Path) -> list[Finding]:
         if doc.needs_pass:
             return [Finding(rule_id="PDF_ZUGRIFF", severity="soft", passed=False,
                             message="PDF ist passwortgeschützt — ungeschützte Fassung anfordern")]
-        return [covered_text(doc), invisible_text(doc), amount_fonts(doc), incremental_updates(raw)]
+        return [covered_text(doc), invisible_text(doc), amount_fonts(doc), amount_geometry(doc),
+                duplicate_fonts(doc), appended_content(doc), incremental_updates(raw)]
