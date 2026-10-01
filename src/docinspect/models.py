@@ -8,11 +8,11 @@ from pydantic import BaseModel
 class Payslip(BaseModel):
     """Die sichtbaren Werte einer Gehaltsabrechnung (das, was ein Prüfer liest)."""
 
-    employer_name: str
-    employer_address: str
+    employer_name: str = ""     # Pflichtangabe nach § 108 GewO; Fehlen meldet ID_ARBEITGEBER
+    employer_address: str = ""
     betriebsnummer: str | None = None
 
-    employee_name: str
+    employee_name: str = ""
     birth_date: date | None = None
     sv_nummer: str | None = None
     steuer_id: str | None = None
@@ -27,13 +27,15 @@ class Payslip(BaseModel):
 
     brutto: Decimal
     einmalzahlungen: Decimal = Decimal("0")  # im Brutto enthalten (Bonus, Weihnachtsgeld …)
-    lohnsteuer: Decimal
+    sv_brutto: Decimal | None = None         # Bemessungsgrundlage RV/AV, falls abweichend ausgewiesen
+    # Fehlende Abzugszeilen gelten als 0; ARITH_NETTO deckt Extraktionslücken trotzdem auf.
+    lohnsteuer: Decimal = Decimal("0")
     soli: Decimal = Decimal("0")
     kirchensteuer: Decimal = Decimal("0")
-    kv_an: Decimal
-    pv_an: Decimal
-    rv_an: Decimal
-    av_an: Decimal
+    kv_an: Decimal = Decimal("0")
+    pv_an: Decimal = Decimal("0")
+    rv_an: Decimal = Decimal("0")
+    av_an: Decimal = Decimal("0")
     netto: Decimal
     sonstige_abzuege: Decimal = Decimal("0")
     auszahlung: Decimal

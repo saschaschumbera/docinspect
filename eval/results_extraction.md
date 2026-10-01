@@ -4,7 +4,7 @@
 
 ## Extraktion
 
-- Felder korrekt: **1755/1755** (100.0%)
+- Felder korrekt: **1820/1820** (100.0%)
 - Dokumente vollständig korrekt: **65/65**
 
 ## Erkennung

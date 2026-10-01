@@ -12,10 +12,12 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(prog="docinspect")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("check", help="Gehaltsabrechnung (PDF) prüfen").add_argument("pdf")
+    check = sub.add_parser("check", help="Gehaltsabrechnung (PDF) prüfen")
+    check.add_argument("pdf")
+    check.add_argument("--offline", action="store_true", help="ohne Arbeitgeber-Websuche")
     args = parser.parse_args()
 
-    _, report = inspect_pdf(args.pdf)
+    _, report = inspect_pdf(args.pdf, web=not args.offline)
     print(f"Urteil: {LABEL[report.verdict]}\n")
     for f in sorted(report.findings, key=lambda f: (f.passed, f.severity != "hard")):
         if f.severity == "info" and f.passed:

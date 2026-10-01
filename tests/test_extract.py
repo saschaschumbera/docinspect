@@ -50,12 +50,17 @@ def test_verify_flags_values_not_in_document():
 def test_to_payslip_sums_one_off_payments():
     p = build(make_spec(Random(5), "standard"))
     raw = {k: None for k in ("betriebsnummer", "birth_date", "sv_nummer", "steuer_id", "pv_kinder", "bundesland",
-                             "issue_date", "entry_date", "soli", "kirchensteuer", "sonstige_abzuege", "ytd_brutto")}
+                             "issue_date", "entry_date", "soli", "kirchensteuer", "ytd_brutto")} | {"netto_posten": []}
     raw |= {"employer_name": "X", "employer_address": "Y", "employee_name": "Z", "steuerklasse": 1,
             "period_month": 3, "period_year": 2026, "brutto": de_amount(p.brutto), "einmalzahlungen": ["500,00", "1.000,00"],
             "lohnsteuer": "0,00", "kv_an": "1,00", "pv_an": "1,00", "rv_an": "1,00", "av_an": "1,00",
             "netto": "1,00", "auszahlung": "1,00"}
     assert to_payslip(raw).einmalzahlungen == D("1500.00")
+    # Vorzeichen aus "art", unabhängig von der Darstellung im Dokument ("85,00-", "-674,25")
+    posten = [{"bezeichnung": "VWL", "betrag": "85,00-", "art": "abzug"},
+              {"bezeichnung": "freiw. KV", "betrag": "-674,25", "art": "abzug"},
+              {"bezeichnung": "AG-Zuschuss KV", "betrag": "317,55", "art": "bezug"}]
+    assert to_payslip(raw | {"netto_posten": posten}).sonstige_abzuege == D("441.70")
 
 
 def test_extraction_sees_only_visible_values(tmp_path):

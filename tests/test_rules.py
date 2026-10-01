@@ -65,10 +65,13 @@ def test_pv_childless_surcharge_requires_age_23(slip):
 
 
 def test_pkv_only_above_compulsory_limit(slip):
-    low = slip.model_copy(update={"brutto": D("4000"), "kv_an": D("0"), "pv_an": D("0")})
+    low = slip.model_copy(update={"brutto": D("4000"), "kv_an": D("0"), "pv_an": D("0"), "ytd_brutto": None})
     assert "SV_KV_PRIVAT" in _failed(low)
     high = slip.model_copy(update={"brutto": D("7000"), "kv_an": D("0"), "pv_an": D("0")})
     assert "SV_KV_PRIVAT" not in _failed(high)
+    # Jahresentgelt mit Sonderzahlungen über der Grenze, Monat darunter → freiwillig versichert plausibel
+    freiwillig = low.model_copy(update={"brutto": D("5800"), "period_month": 12, "ytd_brutto": D("80000")})
+    assert "SV_KV_PRIVAT" not in _failed(freiwillig)
 
 
 def test_entry_after_period(slip):

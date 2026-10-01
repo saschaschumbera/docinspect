@@ -52,16 +52,30 @@ def _spans(page: fitz.Page) -> list[tuple[dict, bool]]:
 
 
 def visible_text(doc: fitz.Document) -> str:
-    """Text, wie ihn ein Mensch sieht: ohne überdeckte Spans, zeilenweise nach Position."""
+    """Text, wie ihn ein Mensch sieht.
+
+    Nutzt MuPDFs Worterkennung (setzt Leerzeichen auch bei einzeln positionierten
+    Wörtern, z. B. DATEV) und entfernt Wörter, die zu einem weiß überdeckten Span
+    gehören. Der darübergeschriebene neue Wert bleibt erhalten, weil er nicht Teil
+    des verdeckten Textes ist.
+    """
     pages = []
     for page in doc:
-        rows: dict[int, list[tuple[float, str]]] = {}
-        for span, covered in _spans(page):
-            if covered:
-                continue
-            x0, _, _, y1 = span["bbox"]
-            rows.setdefault(round(y1 / 3), []).append((x0, _span_text(span)))
-        pages.append("\n".join("  ".join(t for _, t in sorted(rows[k])) for k in sorted(rows)))
+        hidden = [(fitz.Rect(span["bbox"]), _span_text(span)) for span, covered in _spans(page) if covered]
+        words = []
+        for x0, y0, x1, y1, word, *_ in page.get_text("words"):
+            rect = fitz.Rect(x0, y0, x1, y1)
+            if not any(word in text and _overlap_ratio(rect, r) > 0.5 for r, text in hidden):
+                words.append(((y0 + y1) / 2, x0, word))
+        # Zeilen nach Lage statt nach Textblock: Ein nachträglich eingefügter Wert
+        # steht in einem eigenen Block, gehört optisch aber in die Zeile daneben.
+        lines: list[list[tuple[float, float, str]]] = []
+        for w in sorted(words):
+            if lines and abs(w[0] - lines[-1][0][0]) <= 3:
+                lines[-1].append(w)
+            else:
+                lines.append([w])
+        pages.append("\n".join(" ".join(t for _, _, t in sorted(line, key=lambda w: w[1])) for line in lines))
     return "\n".join(pages)
 
 

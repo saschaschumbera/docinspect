@@ -54,32 +54,42 @@ def _age(birth: date, at: date) -> int:
 
 
 def social_security(p: Payslip, r: SvRates) -> list[Finding]:
-    if p.brutto <= r.minijob_max:
+    # Beiträge bemessen sich am SV-Brutto (z. B. ohne Gehaltsumwandlung/bAV), falls ausgewiesen.
+    sv_brutto = p.sv_brutto if p.sv_brutto is not None else p.brutto
+    if sv_brutto <= r.minijob_max:
         return [Finding(rule_id="SV_SKIP", severity="info", passed=True,
                         message="Minijob: keine regulären AN-Beiträge, SV-Prüfung entfällt")]
-    if p.brutto <= r.midijob_max:
+    if sv_brutto <= r.midijob_max:
         return [Finding(rule_id="SV_SKIP", severity="info", passed=True,
                         message="Übergangsbereich (Midijob): abweichende Beitragsformel, SV-Prüfung entfällt")]
 
-    base_rv = min(p.brutto, r.bbg_rv)
-    rv, av = _cents(base_rv * r.rv_an), _cents(base_rv * r.av_an)
+    # Bis 2024 eigene BBG Ost; das Bundesland ist auf Abrechnungen oft nicht ausgewiesen → beide zulassen.
+    bases = sorted({min(sv_brutto, bbg) for bbg in (r.bbg_rv, r.bbg_rv_ost) if bbg is not None})
+    rv = [_cents(b * r.rv_an) for b in bases]
+    av = [_cents(b * r.av_an) for b in bases]
+    base_txt = " / ".join(_eur(b) for b in bases)
     out = [
-        Finding(rule_id="SV_RV", severity="hard", passed=_close(rv, p.rv_an),
-                message=f"RV-Beitrag = {_pct(r.rv_an)} von {_eur(base_rv)}", expected=_eur(rv), actual=_eur(p.rv_an)),
-        Finding(rule_id="SV_AV", severity="hard", passed=_close(av, p.av_an),
-                message=f"AV-Beitrag = {_pct(r.av_an)} von {_eur(base_rv)}", expected=_eur(av), actual=_eur(p.av_an)),
+        Finding(rule_id="SV_RV", severity="hard", passed=any(_close(x, p.rv_an) for x in rv),
+                message=f"RV-Beitrag = {_pct(r.rv_an)} von {base_txt}",
+                expected=" / ".join(_eur(x) for x in rv), actual=_eur(p.rv_an)),
+        Finding(rule_id="SV_AV", severity="hard", passed=any(_close(x, p.av_an) for x in av),
+                message=f"AV-Beitrag = {_pct(r.av_an)} von {base_txt}",
+                expected=" / ".join(_eur(x) for x in av), actual=_eur(p.av_an)),
     ]
 
     if p.kv_an == 0 and p.pv_an == 0:
-        private = p.brutto > r.vpg_kv
+        # Versicherungsfreiheit hängt am Jahresentgelt (inkl. Sonderzahlungen), nicht am Monat.
+        annual = sv_brutto * 12
+        if p.ytd_brutto is not None:
+            annual = max(annual, p.ytd_brutto * 12 / p.period_month)
         out.append(Finding(
-            rule_id="SV_KV_PRIVAT", severity="soft", passed=private,
-            message="Keine KV/PV-Beiträge: plausibel nur oberhalb der Versicherungspflichtgrenze (PKV)",
-            expected=f"Brutto > {_eur(r.vpg_kv)}", actual=_eur(p.brutto),
+            rule_id="SV_KV_PRIVAT", severity="soft", passed=annual > r.vpg_kv * 12,
+            message="Keine KV/PV-Abzüge: plausibel nur oberhalb der Jahresarbeitsentgeltgrenze (privat/freiwillig versichert)",
+            expected=f"Jahresentgelt > {_eur(r.vpg_kv * 12)}", actual=f"≈ {_eur(_cents(annual))}",
         ))
         return out
 
-    base_kv = min(p.brutto, r.bbg_kv)
+    base_kv = min(sv_brutto, r.bbg_kv)
     zmin, zmax = r.kv_zusatz_range
     lo, hi = _cents(base_kv * (r.kv_an_base + zmin / 2)), _cents(base_kv * (r.kv_an_base + zmax / 2))
     out.append(Finding(
@@ -109,8 +119,11 @@ def social_security(p: Payslip, r: SvRates) -> list[Finding]:
 def identifiers(p: Payslip) -> list[Finding]:
     out = []
     if p.steuer_id:
+        test_id = p.steuer_id.replace(" ", "").startswith("0")
+        message = ("Steuer-ID beginnt mit 0: Test-/Musternummer, in echten Abrechnungen ausgeschlossen" if test_id
+                   else "Steuer-ID: 11 Ziffern, Prüfziffer nach ISO 7064 MOD 11,10")
         out.append(Finding(rule_id="ID_STEUER", severity="hard", passed=steuer_id_valid(p.steuer_id),
-                           message="Steuer-ID: 11 Ziffern, Prüfziffer nach ISO 7064 MOD 11,10", actual=p.steuer_id))
+                           message=message, actual=p.steuer_id))
     else:
         out.append(Finding(rule_id="ID_STEUER", severity="soft", passed=False, message="Steuer-ID fehlt"))
 
@@ -125,6 +138,10 @@ def identifiers(p: Payslip) -> list[Finding]:
                                expected=p.birth_date.strftime("%d%m%y"), actual=p.sv_nummer[2:8]))
     else:
         out.append(Finding(rule_id="ID_SV", severity="soft", passed=False, message="SV-Nummer fehlt"))
+
+    if not (p.employer_name.strip() and p.employer_address.strip()):
+        out.append(Finding(rule_id="ID_ARBEITGEBER", severity="soft", passed=False,
+                           message="Name und Anschrift des Arbeitgebers fehlen (Pflichtangabe nach § 108 GewO)"))
 
     if p.betriebsnummer is not None:
         out.append(Finding(rule_id="ID_BETRIEB", severity="soft",
@@ -162,24 +179,27 @@ def year_to_date(p: Payslip) -> list[Finding]:
     if months < 1:
         return []  # Eintritt nach Abrechnungsmonat, deckt DATE_EINTRITT ab
 
-    out = [Finding(rule_id="YTD_MIN", severity="hard", passed=p.ytd_brutto >= p.brutto - TOL,
+    # Jahreswerte weisen je nach Lohnprogramm Gesamt- oder nur SV-/Steuer-Brutto aus → beide Grundlagen zulassen.
+    bases = [p.brutto] + ([p.sv_brutto] if p.sv_brutto is not None else [])
+    low = min(bases)
+    out = [Finding(rule_id="YTD_MIN", severity="hard", passed=p.ytd_brutto >= low - TOL,
                    message="Jahresbrutto ist mindestens so hoch wie das Monatsbrutto",
-                   expected=f"≥ {_eur(p.brutto)}", actual=_eur(p.ytd_brutto))]
+                   expected=f"≥ {_eur(low)}", actual=_eur(p.ytd_brutto))]
     if months == 1:
-        out.append(Finding(rule_id="YTD_AVG", severity="soft", passed=_close(p.ytd_brutto, p.brutto),
+        out.append(Finding(rule_id="YTD_AVG", severity="soft", passed=any(_close(p.ytd_brutto, b) for b in bases),
                            message="Erster Monat im Jahr: Jahresbrutto = Monatsbrutto",
-                           expected=_eur(p.brutto), actual=_eur(p.ytd_brutto)))
+                           expected=" / ".join(_eur(b) for b in bases), actual=_eur(p.ytd_brutto)))
         return out
 
     avg = _cents(p.ytd_brutto / months)
     # Ein hochgesetztes Monatsbrutto liegt deutlich über dem Jahresschnitt. Verglichen
     # wird das laufende Brutto (ohne ausgewiesene Einmalzahlungen). Legitimer Grund
     # bleibt z. B. eine Gehaltserhöhung → nur "soft".
-    current = p.brutto - p.einmalzahlungen
+    currents = [b - p.einmalzahlungen for b in bases]
     out.append(Finding(rule_id="YTD_AVG", severity="soft",
-                       passed=current <= avg * Decimal("1.10") and avg <= current * Decimal("1.60"),
+                       passed=any(c <= avg * Decimal("1.10") and avg <= c * Decimal("1.60") for c in currents),
                        message=f"Laufendes Monatsbrutto passt zum Jahresdurchschnitt ({months} Monate, Toleranz +10 % / −60 %)",
-                       expected=f"Ø {_eur(avg)}", actual=_eur(current)))
+                       expected=f"Ø {_eur(avg)}", actual=" / ".join(_eur(c) for c in currents)))
     return out
 
 
