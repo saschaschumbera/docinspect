@@ -18,7 +18,7 @@ from docinspect.synth.render import render
 
 
 def _datev_a(**update) -> Payslip:
-    """Echte DATEV-Musterabrechnung 12/2025 (LNGN16): StKl 4, 2 Kinder (PV 1,55 %), TK 17,05 %."""
+    """DATEV-Musterauswertung 12/2025 (LNGN16, öffentlich), Seite 2: StKl 4, 2 Kinder (PV 1,55 %), TK 17,05 %."""
     p = Payslip(
         employer_name="X",
         employer_address="Y",
@@ -53,7 +53,7 @@ def test_official_tax_matches_real_datev_payslip():
 
 
 def test_pap_matches_second_datev_payslip():
-    """Zweite DATEV-Abrechnung 12/2025 (freiwillig versichert, Elterneigenschaft): 1.058,58 € centgenau."""
+    """DATEV-Musterauswertung 12/2025 (öffentlich), Seite 3: freiwillig versichert, 1.058,58 € centgenau."""
     calc = Lohnsteuer2025_1()
     for setter, value in [
         ("setLzz", 2),
