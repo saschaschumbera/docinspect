@@ -134,7 +134,8 @@ Quellen in [`samples.md`](eval/samples.md), Ergebnis in [`results_samples.md`](e
   zweier Zeilen addierte statt sie zu übernehmen; die Belegprüfung fing es ab.
 - Alle Läufe mit Pseudonymisierung: an Codex gingen nur Platzhalter.
 - Der ausgewiesene Lohnsteuer-Jahresausgleich der DATEV-Abrechnung (0,26 €) wird korrekt ausgelesen.
-- **Lohnsteuer-Rechenwerk an zwei echten DATEV-Abrechnungen 12/2025 validiert:** 1.058,58 € centgenau; bei der
+- **Lohnsteuer-Rechenwerk an zwei öffentlichen DATEV-Musterabrechnungen 12/2025 validiert** (Seiten 2 und 3 der
+  DATEV-Musterauswertung, Quelle in [`samples.md`](eval/samples.md)): 1.058,58 € centgenau; bei der
   zweiten 679,66 € = gedruckte 679,40 € + ausgewiesener Jahresausgleich 0,26 €, Kirchensteuer ebenso. Beide sind
   feste Testfälle ([`tests/test_lohnsteuer.py`](tests/test_lohnsteuer.py)). Die übrigen Muster stammen aus
   Jahren ohne hinterlegten Programmablaufplan und werden nicht nachgerechnet.
@@ -180,6 +181,49 @@ python eval/run_injection.py         # Prompt-Injection (3 präparierte Abrechnu
 python eval/run_scans.py             # Pixel-Forensik auf simulierten Scans
 python eval/check_isolation.py       # Agent kann keine lokalen Dateien lesen
 pytest
+```
+
+## Projektstruktur
+
+```
+src/docinspect/
+  __main__.py          Kommandozeile: check / serve
+  engine.py            Ablauf: Text → Schranken → Pseudonymisierung → KI-Extraktion → Prüfungen → Urteil
+  verdict.py           Urteilslogik: unsichere harte Befunde auf GELB herabstufen, Ampel bilden
+  models.py            Datenmodelle (Payslip, Finding, Report)
+  pseudonymize.py      personenbezogene Werte lokal durch Platzhalter ersetzen und zurückübersetzen
+  codex.py             isolierter Aufruf der Codex CLI mit festem JSON-Schema
+  employer.py          Arbeitgeber-Recherche; jede genannte Quelle wird selbst abgerufen
+  checksums.py         Prüfziffern von Steuer-ID und SV-Nummer
+  lohnsteuer.py        Brücke zum amtlichen Programmablaufplan
+  rates.py             Rechengrößen 2024–2026
+  web.py               lokale Web-Oberfläche (FastAPI, nur 127.0.0.1)
+  extract/
+    document_text.py   PDF-Text bzw. OCR, Abrechnung und Prompt-Injection erkennen
+    client.py          Schranken vor dem Cloud-Aufruf, Codex, Rückübersetzung
+    schema.py          JSON-Schema und Extraktions-Prompt
+    parse.py           deutsche Beträge und Datumsangaben → Payslip
+    verify.py          Belegprüfung: steht jeder Wert im Dokument?
+  rules/               eine Datei je Regelbereich (arithmetic, social_security, identifiers,
+                       dates, year_to_date, income_tax) + money (Rundung, Formatierung)
+  forensics/           eine Datei je Spur (hidden_text, fonts, geometry, structure,
+                       scan_pixels, provenance) + text_layer und view (Seite einmal analysieren)
+  synth/               Generator des synthetischen Testsets (calc, identities, manipulate, render, scan)
+  pap/                 aus der amtlichen BMF-XML generierte Programmablaufpläne (nicht von Hand verändert)
+eval/                  Eval-Skripte und Ergebnisse
+tests/                 156 Tests, ohne Codex und ohne Netzwerk lauffähig
+```
+
+Feste Schnittstellen halten die Teile austauschbar: Jede Forensik-Prüfung ist eine Funktion
+`(DocumentView) -> Finding`, jede Feldregel `(Payslip) -> list[Finding]`. Eine neue Prüfung ist
+eine neue Datei plus ein Eintrag in `CHECKS` bzw. `FIELD_RULES`; die PDF-Seiten werden trotzdem
+nur einmal analysiert.
+
+```bash
+uv sync --extra dev --extra web
+uv run ruff check && uv run ruff format --check   # Codestil
+uv run mypy                                       # Typprüfung
+uv run pytest                                     # Tests
 ```
 
 ## Code-Review
