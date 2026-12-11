@@ -12,7 +12,7 @@ from random import Random
 import fitz
 
 from ..models import Payslip
-from .calc import Spec, _cents, build, with_history
+from .calc import Spec, build, cents, with_history
 from .render import _FONT_CANDIDATES, LAYOUTS, de_amount
 
 MANIPULATIONS = ["overlay_edit", "brutto_only", "brutto_netto", "ytd_stale", "bad_ids", "bad_dates", "skilled"]
@@ -50,7 +50,7 @@ def ytd_stale(spec: Spec, rng: Random) -> Payslip:
 def skilled(spec: Spec, rng: Random) -> Payslip:
     """Alle Monate konsistent hochgerechnet — mit Plausibilitätsregeln nicht erkennbar."""
     factor = Decimal(str(round(rng.uniform(1.25, 1.6), 2)))
-    return build(with_history(spec, [_cents(m * factor) for m in spec.history]))
+    return build(with_history(spec, [cents(m * factor) for m in spec.history]))
 
 
 def bad_ids(spec: Spec, rng: Random) -> Payslip:
@@ -155,7 +155,7 @@ def hand_fake(spec: Spec, rng: Random) -> Payslip:
     plausibel, stimmen aber nicht mit dem amtlichen Verfahren überein (der Tarif ist progressiv)."""
     old, new = build(spec), skilled(spec, rng)
     ratio = new.brutto / old.brutto
-    lst, soli, kist = (_cents(t * ratio) for t in (old.lohnsteuer, old.soli, old.kirchensteuer))
+    lst, soli, kist = (cents(t * ratio) for t in (old.lohnsteuer, old.soli, old.kirchensteuer))
     netto = new.brutto - (lst + soli + kist + new.kv_an + new.pv_an + new.rv_an + new.av_an)
     return new.model_copy(update={"lohnsteuer": lst, "soli": soli, "kirchensteuer": kist, "netto": netto,
                                   "auszahlung": netto - new.sonstige_abzuege})

@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from docinspect.employer import check_employer  # noqa: E402
-from docinspect.synth.calc import FIRMS  # noqa: E402
+from docinspect.synth.identities import FIRMS  # noqa: E402
 
 CACHE = ROOT / "data" / "employer"
 
