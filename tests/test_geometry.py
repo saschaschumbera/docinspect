@@ -6,7 +6,8 @@ import pytest
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfgen.canvas import Canvas
 
-from docinspect.forensics import _font_key, analyze_pdf
+from docinspect.forensics import analyze_pdf
+from docinspect.forensics.fonts import font_key
 from docinspect.synth.calc import build, make_spec
 from docinspect.synth.manipulate import careful_edit
 from docinspect.synth.render import _font, render
@@ -38,7 +39,7 @@ def test_careful_forgery_is_detected(tmp_path, layout):
     ("AAAAAB+TimesNewRomanPSMT", "timesnewroman"),
 ])
 def test_font_key_keeps_style(basefont, key):
-    assert _font_key(basefont) == key
+    assert font_key(basefont) == key
 
 
 def _column_pdf(path, shift_x=0.0, shift_y=0.0, size_of_last=9.5, minus=False):

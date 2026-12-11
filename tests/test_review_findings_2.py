@@ -11,7 +11,8 @@ from random import Random
 import fitz
 import pytest
 
-from docinspect.forensics import authoring_tool
+from docinspect.forensics import DocumentView
+from docinspect.forensics.provenance import authoring_tool
 from docinspect.lohnsteuer import OfficialTax, official_tax
 from docinspect.rules import freshness, income_tax
 from docinspect.synth.calc import build, make_spec
@@ -24,7 +25,7 @@ def _flagged(creator: str, producer: str = "") -> bool:
     doc = fitz.open()
     doc.new_page()
     doc.set_metadata({"creator": creator, "producer": producer})
-    return not authoring_tool(doc).passed
+    return not authoring_tool(DocumentView(doc)).passed
 
 
 # 2 — Regex trifft virtuelle Drucker und Wortanfänge
