@@ -273,3 +273,8 @@ korrekt „0,00“, die Wahrheit war falsch), und die Platzhalter-Nummern hingen
 2. ✅ KI-Extraktion + Belegprüfung; Realitätscheck auf Mustern echter Lohnprogramme
 3. ✅ Arbeitgeber-Recherche, Pseudonymisierung fail-closed, OCR für Scans
 4. ✅ Lokale Web-Oberfläche, Case Study (sascha-schumbera.de/case-studies/docinspect)
+
+## Lizenz
+
+MIT, siehe [LICENSE](LICENSE). Die Lohnsteuer-Programmablaufpläne in `src/docinspect/pap/` sind aus der
+amtlichen XML-Fassung des BMF generiert.

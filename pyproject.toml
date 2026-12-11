@@ -3,6 +3,7 @@ name = "docinspect"
 version = "0.2.0"
 description = "Plausibilitäts- und Manipulationsprüfung deutscher Gehaltsabrechnungen für Kreditanträge"
 requires-python = ">=3.11"
+license = { text = "MIT" }
 dependencies = [
     "pydantic>=2.6",
     "pymupdf>=1.24",
