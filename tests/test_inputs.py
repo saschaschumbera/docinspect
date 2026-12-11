@@ -25,7 +25,7 @@ def no_cloud(monkeypatch):
     """Jeder Codex-Aufruf in diesen Tests wäre ein Fehler."""
     def fail(*args, **kwargs):
         raise AssertionError("Codex darf hier nicht aufgerufen werden")
-    monkeypatch.setattr("docinspect.extract.run_codex", fail)
+    monkeypatch.setattr("docinspect.extract.client.run_codex", fail)
     monkeypatch.setattr("docinspect.employer.run_codex", fail)
 
 
