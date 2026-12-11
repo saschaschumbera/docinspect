@@ -10,7 +10,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from random import Random
 
-from ..identifiers import steuer_id_check_digit, sv_check_digit
+from ..checksums import steuer_id_check_digit, sv_check_digit
 from ..lohnsteuer import OfficialTax, official_tax
 from ..models import Payslip
 from ..rates import RATES

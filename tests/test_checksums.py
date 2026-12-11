@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from docinspect.identifiers import steuer_id_valid, sv_matches_birth_date, sv_nummer_valid
+from docinspect.checksums import steuer_id_valid, sv_matches_birth_date, sv_nummer_valid
 
 
 # Beispiel-IdNr aus öffentlichen Beschreibungen des Verfahrens (Wikipedia / BZSt)

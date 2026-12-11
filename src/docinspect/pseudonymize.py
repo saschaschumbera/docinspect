@@ -21,7 +21,7 @@ stehen; dann wird abgebrochen und nichts verlässt den Rechner.
 import re
 from dataclasses import dataclass, field
 
-from .identifiers import steuer_id_check_digit, sv_nummer_valid
+from .checksums import steuer_id_check_digit, sv_nummer_valid
 
 _NOT_AN_AMOUNT = r"(?![\d.]*,\d)"  # Zahl, auf die keine Nachkommastellen folgen
 
