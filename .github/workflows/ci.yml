@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tesseract (OCR für Scans) und Schriften für den Testdaten-Generator
+        run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-deu fonts-dejavu-core
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: uv sync --extra dev --extra web
+      - name: Codestil
+        run: uv run ruff check && uv run ruff format --check
+      - name: Typprüfung
+        run: uv run mypy
+      # Die Tests brauchen weder Codex noch Netzwerk: KI-Aufrufe sind in den Tests ersetzt.
+      - name: Tests
+        run: uv run pytest -q
