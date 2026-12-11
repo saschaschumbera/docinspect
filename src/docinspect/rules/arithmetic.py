@@ -10,13 +10,19 @@ def arithmetic(p: Payslip) -> list[Finding]:
     auszahlung = p.netto - p.sonstige_abzuege
     return [
         Finding(
-            rule_id="ARITH_NETTO", severity="hard", passed=close(netto, p.netto),
+            rule_id="ARITH_NETTO",
+            severity="hard",
+            passed=close(netto, p.netto),
             message="Netto = Brutto − Steuern − SV-Beiträge",
-            expected=eur(netto), actual=eur(p.netto),
+            expected=eur(netto),
+            actual=eur(p.netto),
         ),
         Finding(
-            rule_id="ARITH_AUSZAHLUNG", severity="hard", passed=close(auszahlung, p.auszahlung),
+            rule_id="ARITH_AUSZAHLUNG",
+            severity="hard",
+            passed=close(auszahlung, p.auszahlung),
             message="Auszahlung = Netto − sonstige Abzüge",
-            expected=eur(auszahlung), actual=eur(p.auszahlung),
+            expected=eur(auszahlung),
+            actual=eur(p.auszahlung),
         ),
     ]

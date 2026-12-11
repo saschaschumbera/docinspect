@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from ..codex import CodexError, run_codex
-from ..pseudonymize import Pseudonymized, PseudonymizationError, pseudonymize
+from ..pseudonymize import PseudonymizationError, Pseudonymized, pseudonymize
 from .document_text import injection_finding, looks_like_payslip, pdf_text
 from .errors import ExtractionError
 from .schema import PROMPT, SCHEMA

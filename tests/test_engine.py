@@ -1,13 +1,13 @@
 import shutil
 from random import Random
 
-import fitz
+import pymupdf
 import pytest
 
 from docinspect.engine import check_extracted
 from docinspect.extract import pdf_text
-from docinspect.synth.manipulate import brutto_only
 from docinspect.synth.calc import build, make_spec
+from docinspect.synth.manipulate import brutto_only
 from docinspect.synth.render import de_amount, render
 
 
@@ -15,18 +15,36 @@ def _raw_from(p):
     """Rohwerte so, wie eine fehlerfreie Extraktion sie liefern würde."""
     amount = lambda x: de_amount(x)  # noqa: E731
     return {
-        "employer_name": p.employer_name, "employer_address": p.employer_address, "betriebsnummer": p.betriebsnummer,
-        "employee_name": p.employee_name, "birth_date": p.birth_date.strftime("%d.%m.%Y"),
-        "sv_nummer": p.sv_nummer, "steuer_id": p.steuer_id, "steuerklasse": p.steuerklasse,
-        "pv_kinder": p.pv_kinder, "bundesland": p.bundesland, "period_month": p.period_month,
-        "period_year": p.period_year, "issue_date": p.issue_date.strftime("%d.%m.%Y"),
-        "entry_date": p.entry_date.strftime("%d.%m.%Y"), "brutto": amount(p.brutto), "einmalzahlungen": [],
-        "sv_brutto": None, "lohnsteuer": amount(p.lohnsteuer), "soli": amount(p.soli),
-        "kirchensteuer": amount(p.kirchensteuer), "kv_an": amount(p.kv_an), "pv_an": amount(p.pv_an),
-        "rv_an": amount(p.rv_an), "av_an": amount(p.av_an), "netto": amount(p.netto),
+        "employer_name": p.employer_name,
+        "employer_address": p.employer_address,
+        "betriebsnummer": p.betriebsnummer,
+        "employee_name": p.employee_name,
+        "birth_date": p.birth_date.strftime("%d.%m.%Y"),
+        "sv_nummer": p.sv_nummer,
+        "steuer_id": p.steuer_id,
+        "steuerklasse": p.steuerklasse,
+        "pv_kinder": p.pv_kinder,
+        "bundesland": p.bundesland,
+        "period_month": p.period_month,
+        "period_year": p.period_year,
+        "issue_date": p.issue_date.strftime("%d.%m.%Y"),
+        "entry_date": p.entry_date.strftime("%d.%m.%Y"),
+        "brutto": amount(p.brutto),
+        "einmalzahlungen": [],
+        "sv_brutto": None,
+        "lohnsteuer": amount(p.lohnsteuer),
+        "soli": amount(p.soli),
+        "kirchensteuer": amount(p.kirchensteuer),
+        "kv_an": amount(p.kv_an),
+        "pv_an": amount(p.pv_an),
+        "rv_an": amount(p.rv_an),
+        "av_an": amount(p.av_an),
+        "netto": amount(p.netto),
         "netto_posten": [{"bezeichnung": "VWL", "betrag": amount(p.sonstige_abzuege), "art": "abzug"}]
-        if p.sonstige_abzuege else [],
-        "auszahlung": amount(p.auszahlung), "ytd_brutto": amount(p.ytd_brutto),
+        if p.sonstige_abzuege
+        else [],
+        "auszahlung": amount(p.auszahlung),
+        "ytd_brutto": amount(p.ytd_brutto),
     }
 
 
@@ -55,8 +73,8 @@ def test_misread_value_never_causes_red(tmp_path):
 
 def _rasterize(src, dst):
     """Digitales PDF → reines Bild-PDF (wie ein Scan)."""
-    with fitz.open(src) as doc:
-        out = fitz.open()
+    with pymupdf.open(src) as doc:
+        out = pymupdf.open()
         for page in doc:
             pix = page.get_pixmap(dpi=200)
             new = out.new_page(width=page.rect.width, height=page.rect.height)
@@ -94,6 +112,7 @@ def test_unknown_placeholder_from_model_never_causes_red(tmp_path):
 
 def test_employer_search_skipped_when_it_contains_the_persons_name(monkeypatch, tmp_path):
     from docinspect import engine
+
     spec = make_spec(Random(11), "standard")
     p = build(spec).model_copy(update={"employer_name": "Erika Mustermann Friseursalon e.K."})
     pdf = tmp_path / "a.pdf"
@@ -109,7 +128,9 @@ def test_employer_search_skipped_when_it_contains_the_persons_name(monkeypatch, 
 def test_codex_runs_isolated(monkeypatch):
     """Ohne diese Schalter erbt Codex MCP-Server/Hooks der Nutzerkonfiguration und kann Dateien lesen."""
     import subprocess
+
     from docinspect import codex
+
     seen = {}
 
     def fake_run(cmd, **kwargs):

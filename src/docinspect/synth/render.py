@@ -10,8 +10,20 @@ from reportlab.pdfgen.canvas import Canvas
 
 from ..models import Payslip
 
-MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
-          "August", "September", "Oktober", "November", "Dezember"]
+MONTHS = [
+    "Januar",
+    "Februar",
+    "März",
+    "April",
+    "Mai",
+    "Juni",
+    "Juli",
+    "August",
+    "September",
+    "Oktober",
+    "November",
+    "Dezember",
+]
 
 _FONT_CANDIDATES = {
     "sans": ["C:/Windows/Fonts/arial.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"],
@@ -35,8 +47,9 @@ def de_amount(x: Decimal) -> str:
     return f"{x:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-def render(p: Payslip, path: str | Path, layout: str = "modern",
-           lines: list[tuple[str, Decimal]] | None = None) -> None:
+def render(
+    p: Payslip, path: str | Path, layout: str = "modern", lines: list[tuple[str, Decimal]] | None = None
+) -> None:
     font = _font(LAYOUTS[layout])
     c = Canvas(str(path), pagesize=A4)
     c.setTitle(f"Entgeltabrechnung {MONTHS[p.period_month - 1]} {p.period_year}")
@@ -108,9 +121,13 @@ def render(p: Payslip, path: str | Path, layout: str = "modern",
 
     y = section("Bezüge", (lines or [("Gehalt", p.brutto)]) + [("Gesamtbrutto", p.brutto)], y)
     deductions = [
-        ("Lohnsteuer", p.lohnsteuer), ("Solidaritätszuschlag", p.soli), ("Kirchensteuer", p.kirchensteuer),
-        ("Krankenversicherung AN", p.kv_an), ("Pflegeversicherung AN", p.pv_an),
-        ("Rentenversicherung AN", p.rv_an), ("Arbeitslosenversicherung AN", p.av_an),
+        ("Lohnsteuer", p.lohnsteuer),
+        ("Solidaritätszuschlag", p.soli),
+        ("Kirchensteuer", p.kirchensteuer),
+        ("Krankenversicherung AN", p.kv_an),
+        ("Pflegeversicherung AN", p.pv_an),
+        ("Rentenversicherung AN", p.rv_an),
+        ("Arbeitslosenversicherung AN", p.av_an),
     ]
     y = section("Gesetzliche Abzüge", deductions, y)
     rows = [("Nettoverdienst", p.netto)]

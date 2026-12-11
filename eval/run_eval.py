@@ -18,8 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from docinspect.engine import check, check_extracted  # noqa: E402
-from docinspect.extract import (PROMPT, SCHEMA, ExtractionError, extract_from_redacted, pdf_text,  # noqa: E402
-                                redact_for_ai)
+from docinspect.extract import PROMPT, SCHEMA, ExtractionError, extract_from_redacted, pdf_text, redact_for_ai  # noqa: E402
 from docinspect.models import Payslip  # noqa: E402
 
 DATA = ROOT / "data" / "synthetic"
@@ -73,18 +72,26 @@ def detection_table(rows: list[tuple[dict, object]]) -> list[str]:
         rules = Counter(f.rule_id for _, r in items for f in r.failed)
         flagged = verdicts["RED"] + verdicts["YELLOW"]
         cell = "–" if kind == "genuine" else f"{flagged}/{len(items)}"
-        out.append(f"| {kind} | {len(items)} | {verdicts['RED']} | {verdicts['YELLOW']} | {verdicts['GREEN']} | {cell} | "
-                   + ", ".join(f"{k} ×{v}" for k, v in rules.most_common()) + " |")
+        out.append(
+            f"| {kind} | {len(items)} | {verdicts['RED']} | {verdicts['YELLOW']} | {verdicts['GREEN']} | {cell} | "
+            + ", ".join(f"{k} ×{v}" for k, v in rules.most_common())
+            + " |"
+        )
 
     detectable = [r for m, r in rows if m["label"] == "manipulated" and m["manipulation"] != "skilled"]
     manipulated = [r for m, r in rows if m["label"] == "manipulated"]
     genuine = by_type["genuine"]
     fp = [(m, r) for m, r in genuine if r.verdict != "GREEN"]
-    out += ["", "## Kennzahlen", "",
-            f"- Erkennungsrate (ohne `skilled`): **{sum(r.verdict != 'GREEN' for r in detectable)}/{len(detectable)}**",
-            f"- Erkennungsrate gesamt: {sum(r.verdict != 'GREEN' for r in manipulated)}/{len(manipulated)}",
-            f"- Echte Abrechnungen mit Hinweis (Fehlalarm): **{len(fp)}/{len(genuine)}**"
-            f" (davon ROT: {sum(r.verdict == 'RED' for _, r in fp)})", ""]
+    out += [
+        "",
+        "## Kennzahlen",
+        "",
+        f"- Erkennungsrate (ohne `skilled`): **{sum(r.verdict != 'GREEN' for r in detectable)}/{len(detectable)}**",
+        f"- Erkennungsrate gesamt: {sum(r.verdict != 'GREEN' for r in manipulated)}/{len(manipulated)}",
+        f"- Echte Abrechnungen mit Hinweis (Fehlalarm): **{len(fp)}/{len(genuine)}**"
+        f" (davon ROT: {sum(r.verdict == 'RED' for _, r in fp)})",
+        "",
+    ]
     if fp:
         out += ["## Fehlalarme im Detail", ""]
         for m, r in fp:
@@ -106,8 +113,12 @@ def main() -> None:
 
     if not args.extract:
         rows = [(m, check(Payslip(**m["visible"]), DATA / f"{m['id']}.pdf")) for m in metas]
-        out = ["# Eval — Regeln + PDF-Forensik (perfekte Extraktion)", "",
-               f"{len(rows)} synthetische Abrechnungen. *Erkannt* = Urteil GELB oder ROT.", ""]
+        out = [
+            "# Eval — Regeln + PDF-Forensik (perfekte Extraktion)",
+            "",
+            f"{len(rows)} synthetische Abrechnungen. *Erkannt* = Urteil GELB oder ROT.",
+            "",
+        ]
         out += detection_table(rows)
         target = ROOT / "eval" / "results.md"
     else:
@@ -115,7 +126,7 @@ def main() -> None:
         with ThreadPoolExecutor(args.workers) as pool:
             raws = list(pool.map(_extract_cached, metas))
         rows, field_errors, field_total = [], {}, 0
-        for meta, raw in zip(metas, raws):
+        for meta, raw in zip(metas, raws, strict=True):
             pdf = DATA / f"{meta['id']}.pdf"
             extracted, report = check_extracted(raw, pdf) if raw is not None else (None, None)
             if report is None:
@@ -125,11 +136,17 @@ def main() -> None:
             field_total += len(Payslip.model_fields)
         wrong = sum(len(e) for e in field_errors.values())
         perfect = sum(not e for e in field_errors.values())
-        out = ["# Eval — gesamter Ablauf mit KI-Extraktion (Codex CLI)", "",
-               f"{len(rows)}/{len(metas)} Abrechnungen extrahiert. *Erkannt* = Urteil GELB oder ROT.", "",
-               "## Extraktion", "",
-               f"- Felder korrekt: **{field_total - wrong}/{field_total}** ({(field_total - wrong) / field_total:.1%})",
-               f"- Dokumente vollständig korrekt: **{perfect}/{len(rows)}**", ""]
+        out = [
+            "# Eval — gesamter Ablauf mit KI-Extraktion (Codex CLI)",
+            "",
+            f"{len(rows)}/{len(metas)} Abrechnungen extrahiert. *Erkannt* = Urteil GELB oder ROT.",
+            "",
+            "## Extraktion",
+            "",
+            f"- Felder korrekt: **{field_total - wrong}/{field_total}** ({(field_total - wrong) / field_total:.1%})",
+            f"- Dokumente vollständig korrekt: **{perfect}/{len(rows)}**",
+            "",
+        ]
         errs = [(i, e) for i, e in field_errors.items() if e]
         if errs:
             out += ["Abweichungen:", ""] + [f"- `{i}`: {'; '.join(e)}" for i, e in errs] + [""]

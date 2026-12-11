@@ -23,12 +23,22 @@ def _pension_and_unemployment(p: Payslip, r: SvRates, sv_brutto: Decimal) -> lis
     av = [cents(b * r.av_an) for b in bases]
     base_txt = " / ".join(eur(b) for b in bases)
     return [
-        Finding(rule_id="SV_RV", severity="hard", passed=any(close(x, p.rv_an) for x in rv),
-                message=f"RV-Beitrag = {pct(r.rv_an)} von {base_txt}",
-                expected=" / ".join(eur(x) for x in rv), actual=eur(p.rv_an)),
-        Finding(rule_id="SV_AV", severity="hard", passed=any(close(x, p.av_an) for x in av),
-                message=f"AV-Beitrag = {pct(r.av_an)} von {base_txt}",
-                expected=" / ".join(eur(x) for x in av), actual=eur(p.av_an)),
+        Finding(
+            rule_id="SV_RV",
+            severity="hard",
+            passed=any(close(x, p.rv_an) for x in rv),
+            message=f"RV-Beitrag = {pct(r.rv_an)} von {base_txt}",
+            expected=" / ".join(eur(x) for x in rv),
+            actual=eur(p.rv_an),
+        ),
+        Finding(
+            rule_id="SV_AV",
+            severity="hard",
+            passed=any(close(x, p.av_an) for x in av),
+            message=f"AV-Beitrag = {pct(r.av_an)} von {base_txt}",
+            expected=" / ".join(eur(x) for x in av),
+            actual=eur(p.av_an),
+        ),
     ]
 
 
@@ -38,9 +48,13 @@ def _private_insurance(p: Payslip, r: SvRates, sv_brutto: Decimal) -> Finding:
     if p.ytd_brutto is not None:
         annual = max(annual, p.ytd_brutto * 12 / p.period_month)
     return Finding(
-        rule_id="SV_KV_PRIVAT", severity="soft", passed=annual > r.vpg_kv * 12,
-        message="Keine KV/PV-Abzüge: plausibel nur oberhalb der Jahresarbeitsentgeltgrenze (privat/freiwillig versichert)",
-        expected=f"Jahresentgelt > {eur(r.vpg_kv * 12)}", actual=f"≈ {eur(cents(annual))}",
+        rule_id="SV_KV_PRIVAT",
+        severity="soft",
+        passed=annual > r.vpg_kv * 12,
+        message="Keine KV/PV-Abzüge: plausibel nur oberhalb der Jahresarbeitsentgeltgrenze "
+        "(privat/freiwillig versichert)",
+        expected=f"Jahresentgelt > {eur(r.vpg_kv * 12)}",
+        actual=f"≈ {eur(cents(annual))}",
     )
 
 
@@ -48,9 +62,13 @@ def _health(p: Payslip, r: SvRates, base_kv: Decimal) -> Finding:
     zmin, zmax = r.kv_zusatz_range
     lo, hi = cents(base_kv * (r.kv_an_base + zmin / 2)), cents(base_kv * (r.kv_an_base + zmax / 2))
     return Finding(
-        rule_id="SV_KV", severity="hard", passed=lo - TOL <= p.kv_an <= hi + TOL,
-        message=f"KV-Beitrag = {pct(r.kv_an_base)} + halber Zusatzbeitrag ({pct(zmin)} – {pct(zmax)}) von {eur(base_kv)}",
-        expected=f"{eur(lo)} – {eur(hi)}", actual=eur(p.kv_an),
+        rule_id="SV_KV",
+        severity="hard",
+        passed=lo - TOL <= p.kv_an <= hi + TOL,
+        message=f"KV-Beitrag = {pct(r.kv_an_base)} + halber Zusatzbeitrag ({pct(zmin)} – {pct(zmax)}) "
+        f"von {eur(base_kv)}",
+        expected=f"{eur(lo)} – {eur(hi)}",
+        actual=eur(p.kv_an),
     )
 
 
@@ -66,9 +84,12 @@ def _care(p: Payslip, r: SvRates, base_kv: Decimal) -> Finding:
             rates = [rates[min(p.pv_kinder, 5)]]
     candidates = [cents(base_kv * rate) for rate in rates]
     return Finding(
-        rule_id="SV_PV", severity="hard", passed=any(close(c, p.pv_an) for c in candidates),
+        rule_id="SV_PV",
+        severity="hard",
+        passed=any(close(c, p.pv_an) for c in candidates),
         message="PV-Beitrag passt zu einem zulässigen AN-Satz (Kinderzahl" + (", Sachsen" if sachsen else "") + ")",
-        expected=" / ".join(eur(c) for c in candidates), actual=eur(p.pv_an),
+        expected=" / ".join(eur(c) for c in candidates),
+        actual=eur(p.pv_an),
     )
 
 

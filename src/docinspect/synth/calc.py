@@ -18,8 +18,18 @@ from .identities import FIRMS, FIRST, LAST, STATES, make_steuer_id, make_sv_numm
 D = Decimal
 YEAR = 2026
 
-PROFILES = ["standard", "standard", "entry_this_year", "raise_small", "raise_large",
-            "bonus_earlier", "bonus_this_month", "pkv", "sachsen", "standard"]
+PROFILES = [
+    "standard",
+    "standard",
+    "entry_this_year",
+    "raise_small",
+    "raise_large",
+    "bonus_earlier",
+    "bonus_this_month",
+    "pkv",
+    "sachsen",
+    "standard",
+]
 
 
 @dataclass
@@ -35,7 +45,7 @@ class Spec:
     pkv: bool
     month: int
     entry: date
-    history: list[Decimal]          # Monatsbrutto vom ersten Monat im Jahr bis zum Abrechnungsmonat
+    history: list[Decimal]  # Monatsbrutto vom ersten Monat im Jahr bis zum Abrechnungsmonat
     sonstige: Decimal
     issue: date
     steuer_id: str
@@ -89,9 +99,23 @@ def build(spec: Spec) -> Payslip:
     kist_rate = D("0.08") if spec.bundesland in ("Bayern", "Baden-Württemberg") else D("0.09")
     einmal = sum((v for k, v in spec.lines if k != "Gehalt"), D(0))
     draft = Payslip(
-        employer_name="", employer_address="", employee_name="", steuerklasse=spec.steuerklasse,
-        period_month=spec.month, period_year=YEAR, birth_date=spec.birth, bundesland=spec.bundesland,
-        brutto=brutto, einmalzahlungen=einmal, kv_an=kv, pv_an=pv, rv_an=rv, av_an=av, netto=D(0), auszahlung=D(0))
+        employer_name="",
+        employer_address="",
+        employee_name="",
+        steuerklasse=spec.steuerklasse,
+        period_month=spec.month,
+        period_year=YEAR,
+        birth_date=spec.birth,
+        bundesland=spec.bundesland,
+        brutto=brutto,
+        einmalzahlungen=einmal,
+        kv_an=kv,
+        pv_an=pv,
+        rv_an=rv,
+        av_an=av,
+        netto=D(0),
+        auszahlung=D(0),
+    )
     # Kinderfreibetrags-Zähler: 0,5 je Kind in Steuerklasse I/II, 1,0 bei Ehepaaren (III/IV), keiner in V/VI
     zkf = {1: 0.5, 2: 0.5, 3: 1.0, 4: 1.0}.get(spec.steuerklasse, 0.0) * spec.kinder
     tax = official_tax(draft, kinderfreibetraege=zkf)
@@ -103,12 +127,32 @@ def build(spec: Spec) -> Payslip:
         kist = cents(lst * kist_rate) if spec.kirche else D(0)
     netto = brutto - (lst + soli + kist + kv + pv + rv + av)
     return Payslip(
-        employer_name=spec.firm[0], employer_address=spec.firm[1], betriebsnummer=spec.betriebsnummer,
-        employee_name=spec.name, birth_date=spec.birth, sv_nummer=spec.sv_nummer, steuer_id=spec.steuer_id,
-        steuerklasse=spec.steuerklasse, pv_kinder=spec.kinder, bundesland=spec.bundesland,
-        period_month=spec.month, period_year=YEAR, issue_date=spec.issue, entry_date=spec.entry,
-        brutto=brutto, einmalzahlungen=einmal, lohnsteuer=lst, soli=soli, kirchensteuer=kist, kv_an=kv, pv_an=pv, rv_an=rv, av_an=av,
-        netto=netto, sonstige_abzuege=spec.sonstige, auszahlung=netto - spec.sonstige,
+        employer_name=spec.firm[0],
+        employer_address=spec.firm[1],
+        betriebsnummer=spec.betriebsnummer,
+        employee_name=spec.name,
+        birth_date=spec.birth,
+        sv_nummer=spec.sv_nummer,
+        steuer_id=spec.steuer_id,
+        steuerklasse=spec.steuerklasse,
+        pv_kinder=spec.kinder,
+        bundesland=spec.bundesland,
+        period_month=spec.month,
+        period_year=YEAR,
+        issue_date=spec.issue,
+        entry_date=spec.entry,
+        brutto=brutto,
+        einmalzahlungen=einmal,
+        lohnsteuer=lst,
+        soli=soli,
+        kirchensteuer=kist,
+        kv_an=kv,
+        pv_an=pv,
+        rv_an=rv,
+        av_an=av,
+        netto=netto,
+        sonstige_abzuege=spec.sonstige,
+        auszahlung=netto - spec.sonstige,
         ytd_brutto=sum(spec.history, D(0)),
     )
 
@@ -145,14 +189,25 @@ def make_spec(rng: Random, profile: str) -> Spec:
         lines.append(("Einmalzahlung", bonus))
 
     return Spec(
-        firm=rng.choice(FIRMS), name=f"{first} {last}", birth=birth,
-        steuerklasse=rng.choice([1, 1, 1, 3, 4] + ([2] if kinder else [])), kinder=kinder,
-        kirche=rng.random() < 0.45, bundesland=state, zusatz=rng.choice([D("0.0218"), D("0.029"), D("0.031"), D("0.034")]),
-        pkv=profile == "pkv", month=month, entry=entry, history=history,
+        firm=rng.choice(FIRMS),
+        name=f"{first} {last}",
+        birth=birth,
+        steuerklasse=rng.choice([1, 1, 1, 3, 4] + ([2] if kinder else [])),
+        kinder=kinder,
+        kirche=rng.random() < 0.45,
+        bundesland=state,
+        zusatz=rng.choice([D("0.0218"), D("0.029"), D("0.031"), D("0.034")]),
+        pkv=profile == "pkv",
+        month=month,
+        entry=entry,
+        history=history,
         sonstige=rng.choice([D(0), D(0), D("40.00"), D("26.59")]),
         issue=date(YEAR, month, rng.randint(22, 28)),
-        steuer_id=make_steuer_id(rng), sv_nummer=make_sv_nummer(rng, birth, last),
-        betriebsnummer=f"{rng.randint(10_000_000, 99_999_999)}", profile=profile, lines=lines,
+        steuer_id=make_steuer_id(rng),
+        sv_nummer=make_sv_nummer(rng, birth, last),
+        betriebsnummer=f"{rng.randint(10_000_000, 99_999_999)}",
+        profile=profile,
+        lines=lines,
     )
 
 

@@ -11,13 +11,16 @@ def test_valid_steuer_ids(value):
     assert steuer_id_valid(value)
 
 
-@pytest.mark.parametrize("value", [
-    "86095742718",   # falsche Prüfziffer
-    "68095742719",   # Zahlendreher
-    "02476291358",   # Test-IdNr (führende 0) — kommt real nicht vor
-    "8609574271",    # zu kurz
-    "8609574271X",
-])
+@pytest.mark.parametrize(
+    "value",
+    [
+        "86095742718",  # falsche Prüfziffer
+        "68095742719",  # Zahlendreher
+        "02476291358",  # Test-IdNr (führende 0) — kommt real nicht vor
+        "8609574271",  # zu kurz
+        "8609574271X",
+    ],
+)
 def test_invalid_steuer_ids(value):
     assert not steuer_id_valid(value)
 
@@ -30,8 +33,8 @@ def test_sv_nummer_worked_example():
 
 
 def test_sv_nummer_format():
-    assert not sv_nummer_valid("100104901443")   # Buchstabe fehlt
-    assert not sv_nummer_valid("10010490A44")    # zu kurz
+    assert not sv_nummer_valid("100104901443")  # Buchstabe fehlt
+    assert not sv_nummer_valid("10010490A44")  # zu kurz
 
 
 def test_sv_birth_date():

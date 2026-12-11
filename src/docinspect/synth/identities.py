@@ -25,5 +25,7 @@ def make_steuer_id(rng: Random) -> str:
 
 
 def make_sv_nummer(rng: Random, birth: date, surname: str) -> str:
-    first11 = f"{rng.choice([12, 13, 15, 25, 28, 53, 65]):02d}{birth:%d%m%y}{surname[0].upper()}{rng.randint(0, 99):02d}"
+    first11 = (
+        f"{rng.choice([12, 13, 15, 25, 28, 53, 65]):02d}{birth:%d%m%y}{surname[0].upper()}{rng.randint(0, 99):02d}"
+    )
     return first11 + str(sv_check_digit(first11))

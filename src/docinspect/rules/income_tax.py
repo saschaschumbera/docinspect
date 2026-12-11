@@ -18,10 +18,14 @@ def income_tax(p: Payslip) -> list[Finding]:
     # das Vorzeichen ist je Lohnprogramm verschieden, daher beide Richtungen.
     ausgleich = abs(p.lst_jahresausgleich or Decimal(0))
     expected = sorted({result.lohnsteuer, result.lohnsteuer - ausgleich, result.lohnsteuer + ausgleich})
-    return [Finding(
-        rule_id="STEUER_LST", severity="soft",
-        passed=any(abs(e - p.lohnsteuer) <= Decimal("1.00") for e in expected),
-        message="Lohnsteuer entspricht dem amtlichen Programmablaufplan des BMF (Abweichung auch durch Freibetrag, "
-                "Faktorverfahren oder einen nicht ausgewiesenen Lohnsteuer-Jahresausgleich möglich)",
-        expected=" / ".join(eur(e) for e in expected), actual=eur(p.lohnsteuer),
-    )]
+    return [
+        Finding(
+            rule_id="STEUER_LST",
+            severity="soft",
+            passed=any(abs(e - p.lohnsteuer) <= Decimal("1.00") for e in expected),
+            message="Lohnsteuer entspricht dem amtlichen Programmablaufplan des BMF (Abweichung auch durch Freibetrag, "
+            "Faktorverfahren oder einen nicht ausgewiesenen Lohnsteuer-Jahresausgleich möglich)",
+            expected=" / ".join(eur(e) for e in expected),
+            actual=eur(p.lohnsteuer),
+        )
+    ]

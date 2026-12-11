@@ -6,22 +6,52 @@ AMOUNT = {"type": ["string", "null"]}
 DATE = {"type": ["string", "null"]}
 TEXT = {"type": ["string", "null"]}
 AMOUNTS = {"type": "array", "items": {"type": "string"}}
-POSTEN = {"type": "array", "items": {
-    "type": "object", "additionalProperties": False, "required": ["bezeichnung", "betrag", "art"],
-    "properties": {"bezeichnung": {"type": "string"}, "betrag": {"type": "string"},
-                   "art": {"type": "string", "enum": ["abzug", "bezug"]}},
-}}
+POSTEN = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["bezeichnung", "betrag", "art"],
+        "properties": {
+            "bezeichnung": {"type": "string"},
+            "betrag": {"type": "string"},
+            "art": {"type": "string", "enum": ["abzug", "bezug"]},
+        },
+    },
+}
 INT = {"type": ["integer", "null"]}
 
-FIELDS = {
-    "employer_name": TEXT, "employer_address": TEXT, "betriebsnummer": TEXT,
-    "employee_name": TEXT, "birth_date": DATE, "sv_nummer": TEXT, "steuer_id": TEXT,
-    "steuerklasse": INT, "pv_kinder": INT, "bundesland": TEXT,
-    "period_month": INT, "period_year": INT, "issue_date": DATE, "entry_date": DATE,
-    "brutto": AMOUNT, "einmalzahlungen": AMOUNTS, "sv_brutto": AMOUNT, "steuer_brutto": AMOUNT, "lohnsteuer": AMOUNT,
-    "lst_jahresausgleich": AMOUNT, "soli": AMOUNT,
-    "kirchensteuer": AMOUNT, "kv_an": AMOUNT, "pv_an": AMOUNT, "rv_an": AMOUNT, "av_an": AMOUNT,
-    "netto": AMOUNT, "netto_posten": POSTEN, "auszahlung": AMOUNT, "ytd_brutto": AMOUNT,
+FIELDS: dict[str, dict] = {
+    "employer_name": TEXT,
+    "employer_address": TEXT,
+    "betriebsnummer": TEXT,
+    "employee_name": TEXT,
+    "birth_date": DATE,
+    "sv_nummer": TEXT,
+    "steuer_id": TEXT,
+    "steuerklasse": INT,
+    "pv_kinder": INT,
+    "bundesland": TEXT,
+    "period_month": INT,
+    "period_year": INT,
+    "issue_date": DATE,
+    "entry_date": DATE,
+    "brutto": AMOUNT,
+    "einmalzahlungen": AMOUNTS,
+    "sv_brutto": AMOUNT,
+    "steuer_brutto": AMOUNT,
+    "lohnsteuer": AMOUNT,
+    "lst_jahresausgleich": AMOUNT,
+    "soli": AMOUNT,
+    "kirchensteuer": AMOUNT,
+    "kv_an": AMOUNT,
+    "pv_an": AMOUNT,
+    "rv_an": AMOUNT,
+    "av_an": AMOUNT,
+    "netto": AMOUNT,
+    "netto_posten": POSTEN,
+    "auszahlung": AMOUNT,
+    "ytd_brutto": AMOUNT,
 }
 SCHEMA = {"type": "object", "additionalProperties": False, "required": list(FIELDS), "properties": FIELDS}
 

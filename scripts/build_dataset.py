@@ -1,6 +1,6 @@
 """Erzeugt das synthetische Eval-Set: echte + manipulierte Abrechnungen mit Labels.
 
-    python scripts/build_dataset.py            # → data/synthetic/
+python scripts/build_dataset.py            # → data/synthetic/
 """
 
 import json
@@ -10,7 +10,7 @@ from random import Random
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-import fitz  # noqa: E402
+import pymupdf  # noqa: E402
 
 from docinspect.synth import manipulate as m  # noqa: E402
 from docinspect.synth.calc import PROFILES, build, make_spec  # noqa: E402
@@ -55,14 +55,20 @@ def main() -> None:
             render(visible, pdf, layout, lines)
             if kind == "office_fake":
                 # komplett neu speichern — ein echter Word-Export hat keine nachträglichen Speicherstände
-                doc = fitz.open(pdf)
+                doc = pymupdf.open(pdf)
                 doc.set_metadata({**doc.metadata, **m.OFFICE_METADATA})
                 doc.save(pdf.with_suffix(".tmp"), garbage=3)
                 doc.close()
                 pdf.with_suffix(".tmp").replace(pdf)
 
-        meta = {"id": doc_id, "label": label, "manipulation": kind, "layout": layout,
-                "profile": profile, "visible": json.loads(visible.model_dump_json())}
+        meta = {
+            "id": doc_id,
+            "label": label,
+            "manipulation": kind,
+            "layout": layout,
+            "profile": profile,
+            "visible": json.loads(visible.model_dump_json()),
+        }
         (OUT / f"{doc_id}.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"{len(items) + len(later)} Dokumente in {OUT}")
 

@@ -33,11 +33,18 @@ def test_careful_forgery_is_detected(tmp_path, layout):
     assert _failed(src) == {}
 
 
-@pytest.mark.parametrize("basefont, key", [
-    ("AAAAAA+ArialMT", "arial"), ("Arial Regular", "arial"), ("Arial-BoldMT", "arialbold"),
-    ("Arial,Bold", "arialbold"), ("CourierNewPSMT", "couriernew"), ("Times New Roman Regular", "timesnewroman"),
-    ("AAAAAB+TimesNewRomanPSMT", "timesnewroman"),
-])
+@pytest.mark.parametrize(
+    "basefont, key",
+    [
+        ("AAAAAA+ArialMT", "arial"),
+        ("Arial Regular", "arial"),
+        ("Arial-BoldMT", "arialbold"),
+        ("Arial,Bold", "arialbold"),
+        ("CourierNewPSMT", "couriernew"),
+        ("Times New Roman Regular", "timesnewroman"),
+        ("AAAAAB+TimesNewRomanPSMT", "timesnewroman"),
+    ],
+)
 def test_font_key_keeps_style(basefont, key):
     assert font_key(basefont) == key
 
@@ -46,8 +53,9 @@ def _column_pdf(path, shift_x=0.0, shift_y=0.0, size_of_last=9.5, minus=False):
     """Spalte aus fünf rechtsbündigen Beträgen; der letzte optional versetzt — wie von Hand gesetzt."""
     font = _font("sans")
     c = Canvas(str(path))
-    for i, (label, value) in enumerate([("Gehalt", "4.000,00"), ("Lohnsteuer", "500,00"), ("KV", "340,00"),
-                                        ("RV", "372,00"), ("Netto", "2.788,00")]):
+    for i, (label, value) in enumerate(
+        [("Gehalt", "4.000,00"), ("Lohnsteuer", "500,00"), ("KV", "340,00"), ("RV", "372,00"), ("Netto", "2.788,00")]
+    ):
         y = 700 - 20 * i
         c.setFont(font, 9.5)
         c.drawString(50, y, label)
@@ -64,11 +72,14 @@ def test_geometry_clean_column(tmp_path):
     assert "PDF_GEOMETRIE" not in _failed(tmp_path / "a.pdf")
 
 
-@pytest.mark.parametrize("kwargs, hint", [
-    ({"shift_x": 0.8}, "rechte Kante"),
-    ({"shift_y": 1.2}, "Zeilengrundlinie"),
-    ({"size_of_last": 9.0}, "Schriftgröße"),
-])
+@pytest.mark.parametrize(
+    "kwargs, hint",
+    [
+        ({"shift_x": 0.8}, "rechte Kante"),
+        ({"shift_y": 1.2}, "Zeilengrundlinie"),
+        ({"size_of_last": 9.0}, "Schriftgröße"),
+    ],
+)
 def test_geometry_detects_hand_placed_value(tmp_path, kwargs, hint):
     _column_pdf(tmp_path / "a.pdf", **kwargs)
     failed = _failed(tmp_path / "a.pdf")

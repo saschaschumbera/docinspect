@@ -1,6 +1,7 @@
 """python -m docinspect check abrechnung.pdf"""
 
 import argparse
+import io
 import sys
 from datetime import date
 
@@ -11,22 +12,29 @@ LABEL = {"GREEN": "GRÜN — unauffällig", "YELLOW": "GELB — manuell prüfen"
 
 
 def main() -> int:
-    sys.stdout.reconfigure(encoding="utf-8")
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(prog="docinspect")
     sub = parser.add_subparsers(dest="cmd", required=True)
     check = sub.add_parser("check", help="Gehaltsabrechnung (PDF) prüfen")
     check.add_argument("pdf")
-    check.add_argument("--name", action="append", required=True,
-                       help="Name der Person laut Antrag (wird vor der Cloud-Verarbeitung entfernt; mehrfach möglich)")
+    check.add_argument(
+        "--name",
+        action="append",
+        required=True,
+        help="Name der Person laut Antrag (wird vor der Cloud-Verarbeitung entfernt; mehrfach möglich)",
+    )
     check.add_argument("--offline", action="store_true", help="ohne Arbeitgeber-Websuche")
-    check.add_argument("--show-redacted", action="store_true",
-                       help="nur anzeigen, was an das Modell ginge (kein Cloud-Aufruf)")
+    check.add_argument(
+        "--show-redacted", action="store_true", help="nur anzeigen, was an das Modell ginge (kein Cloud-Aufruf)"
+    )
     serve = sub.add_parser("serve", help="lokale Web-Oberfläche starten (http://127.0.0.1:8317)")
     serve.add_argument("--port", type=int, default=8317)
     args = parser.parse_args()
 
     if args.cmd == "serve":
         from .web import serve as run_server
+
         run_server(args.port)
         return 0
 

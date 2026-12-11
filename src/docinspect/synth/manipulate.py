@@ -9,7 +9,7 @@ from decimal import Decimal
 from pathlib import Path
 from random import Random
 
-import fitz
+import pymupdf
 
 from ..models import Payslip
 from .calc import Spec, build, cents, with_history
@@ -55,6 +55,7 @@ def skilled(spec: Spec, rng: Random) -> Payslip:
 
 def bad_ids(spec: Spec, rng: Random) -> Payslip:
     p = build(spec)
+    assert p.sv_nummer and p.steuer_id  # der Generator setzt beide immer
     if rng.random() < 0.5:
         sv = p.sv_nummer
         return p.model_copy(update={"sv_nummer": sv[:-1] + str((int(sv[-1]) + rng.randint(1, 9)) % 10)})
@@ -64,6 +65,7 @@ def bad_ids(spec: Spec, rng: Random) -> Payslip:
 
 def bad_dates(spec: Spec, rng: Random) -> Payslip:
     from datetime import date, timedelta
+
     p = build(spec)
     start = date(p.period_year, p.period_month, 1)
     if rng.random() < 0.5:
@@ -75,24 +77,27 @@ def overlay_edit(src_pdf: Path, dst_pdf: Path, p: Payslip, rng: Random) -> Paysl
     """Naive PDF-Bearbeitung: alten Wert weiß überdecken, neuen Wert in Standardschrift darüber."""
     d = _delta(rng, p.brutto)
     new = p.model_copy(update={"brutto": p.brutto + d, "netto": p.netto + d, "auszahlung": p.auszahlung + d})
-    replacements = {de_amount(p.brutto): de_amount(new.brutto), de_amount(p.netto): de_amount(new.netto),
-                    de_amount(p.auszahlung): de_amount(new.auszahlung)}
+    replacements = {
+        de_amount(p.brutto): de_amount(new.brutto),
+        de_amount(p.netto): de_amount(new.netto),
+        de_amount(p.auszahlung): de_amount(new.auszahlung),
+    }
 
     incremental = rng.random() < 0.5
     if incremental:
         shutil.copy(src_pdf, dst_pdf)
-        doc = fitz.open(dst_pdf)
+        doc = pymupdf.open(dst_pdf)
     else:
-        doc = fitz.open(src_pdf)
+        doc = pymupdf.open(src_pdf)
     page = doc[0]
     for x0, y0, x1, y1, word, *_ in page.get_text("words"):
         if word not in replacements:
             continue
-        rect = fitz.Rect(x0, y0, x1, y1)
+        rect = pymupdf.Rect(x0, y0, x1, y1)
         page.draw_rect(rect + (-1, -1, 1, 1), color=None, fill=(1, 1, 1))
         size = round(rect.height / 1.15, 1)
         text = replacements[word]
-        width = fitz.get_text_length(text, fontname="helv", fontsize=size)
+        width = pymupdf.get_text_length(text, fontname="helv", fontsize=size)
         page.insert_text((rect.x1 - width, rect.y1 - rect.height * 0.22), text, fontname="helv", fontsize=size)
     if incremental:
         doc.saveIncr()
@@ -116,8 +121,19 @@ def careful_edit(src_pdf: Path, dst_pdf: Path, p: Payslip, spec: Spec, layout: s
     bisherige Forensik (verdeckter Text, fremde Schrift, Nachspeicherung) greifen hier nicht."""
     new = skilled(spec, rng)
     changes, zero_rows = {}, {}
-    for field in ("brutto", "lohnsteuer", "soli", "kirchensteuer", "kv_an", "pv_an", "rv_an", "av_an",
-                  "netto", "auszahlung", "ytd_brutto"):
+    for field in (
+        "brutto",
+        "lohnsteuer",
+        "soli",
+        "kirchensteuer",
+        "kv_an",
+        "pv_an",
+        "rv_an",
+        "av_an",
+        "netto",
+        "auszahlung",
+        "ytd_brutto",
+    ):
         old_v, new_v = getattr(p, field), getattr(new, field)
         if old_v != new_v and old_v:
             changes[de_amount(old_v)] = de_amount(new_v)
@@ -127,8 +143,8 @@ def careful_edit(src_pdf: Path, dst_pdf: Path, p: Payslip, spec: Spec, layout: s
             zero_rows[_ZERO_LABELS[field]] = de_amount(new_v)
 
     font_file = _font_file(layout)
-    font = fitz.Font(fontfile=font_file)
-    doc = fitz.open(src_pdf)
+    font = pymupdf.Font(fontfile=font_file)
+    doc = pymupdf.open(src_pdf)
     page = doc[0]
     spans = [("".join(chr(c[0]) for c in span["chars"]).strip(), span) for span in page.get_texttrace()]
     row_values = {round(span["chars"][0][2][1]): zero_rows[text] for text, span in spans if text in zero_rows}
@@ -137,10 +153,10 @@ def careful_edit(src_pdf: Path, dst_pdf: Path, p: Payslip, spec: Spec, layout: s
         origin_y = span["chars"][0][2][1]
         new_text = changes.get(text) or (row_values.get(round(origin_y)) if text == "0,00" else None)
         if new_text:
-            targets.append((fitz.Rect(span["bbox"]), span["size"], origin_y, new_text))
+            targets.append((pymupdf.Rect(span["bbox"]), span["size"], origin_y, new_text))
     for rect, *_ in targets:
         page.add_redact_annot(rect, fill=None, cross_out=False)
-    page.apply_redactions(images=fitz.PDF_REDACT_IMAGE_NONE, graphics=fitz.PDF_REDACT_LINE_ART_NONE)
+    page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE)
     for rect, size, origin_y, text in targets:
         width = font.text_length(text, fontsize=size)
         page.insert_text((rect.x1 - width, origin_y), text, fontsize=size, fontname="Fk", fontfile=font_file)
@@ -157,8 +173,15 @@ def hand_fake(spec: Spec, rng: Random) -> Payslip:
     ratio = new.brutto / old.brutto
     lst, soli, kist = (cents(t * ratio) for t in (old.lohnsteuer, old.soli, old.kirchensteuer))
     netto = new.brutto - (lst + soli + kist + new.kv_an + new.pv_an + new.rv_an + new.av_an)
-    return new.model_copy(update={"lohnsteuer": lst, "soli": soli, "kirchensteuer": kist, "netto": netto,
-                                  "auszahlung": netto - new.sonstige_abzuege})
+    return new.model_copy(
+        update={
+            "lohnsteuer": lst,
+            "soli": soli,
+            "kirchensteuer": kist,
+            "netto": netto,
+            "auszahlung": netto - new.sonstige_abzuege,
+        }
+    )
 
 
 def office_fake(spec: Spec, rng: Random) -> Payslip:

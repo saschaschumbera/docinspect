@@ -42,7 +42,7 @@ def test_placeholder_label_only_when_checksum_proves_it():
     p = pseudonymize("Steuer-ID 86095742719  St.-Tg. 30 270 270 540  SV 10010490A443", ["Elena Brandt"])
     labels = {v: t.split("_")[0].strip("[") for t, v in p.mapping.items()}
     assert labels["86095742719"] == "STEUERID"
-    assert labels["30 270 270 540"] == "ID"      # sieht aus wie eine Steuer-ID, Prüfziffer falsch
+    assert labels["30 270 270 540"] == "ID"  # sieht aus wie eine Steuer-ID, Prüfziffer falsch
     assert labels["10010490A443"] == "SVNR"
 
 
@@ -58,17 +58,21 @@ def test_without_name_nothing_is_processed():
 
 def test_fail_closed_on_leftovers(monkeypatch):
     from docinspect import pseudonymize as mod
+
     # Ersetzungsregel für Steuer-IDs "fällt aus" → Restprüfung muss den Versand verhindern
     monkeypatch.setattr(mod, "_PATTERNS", [k for k in mod._PATTERNS if k[0] != "STEUERID"])
     with pytest.raises(PseudonymizationError):
         mod.pseudonymize("Steuer-ID 77273177842", ["Elena Brandt"])
 
 
-@pytest.mark.parametrize("text", [
-    "Netto-Abzüge: Stellplatz 40,00",
-    "Firmenparkplatz 25,00",
-    "Fahrtkostenzuschuss Arbeitsweg 30,00",
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Netto-Abzüge: Stellplatz 40,00",
+        "Firmenparkplatz 25,00",
+        "Fahrtkostenzuschuss Arbeitsweg 30,00",
+    ],
+)
 def test_net_deductions_named_like_streets_stay_intact(text):
     """Regressionsfall: "Stellplatz 40" wurde als Adresse ersetzt und zerstörte den Betrag."""
     assert pseudonymize(text, ["Erika Mustermann"]).text == text

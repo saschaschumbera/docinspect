@@ -51,15 +51,28 @@ def main() -> None:
     if real.exists():
         real_flag = any(f.rule_id == "SCAN_UEBERMALT" and not f.passed for f in analyze_pdf(real))
 
-    names = {None: "echt (Fehlalarm)", "paste": "mit Weiß übermalt", "paste_paper": "mit Papierfarbe übermalt",
-             "clone": "Ziffer geklont"}
-    out = ["# Eval — Pixel-Forensik auf Scans (simuliert)", "", f"{N} Abrechnungen je Typ, 3 Layouts.", "",
-           "| Typ | als übermalt markiert |", "|---|---|"]
+    names = {
+        None: "echt (Fehlalarm)",
+        "paste": "mit Weiß übermalt",
+        "paste_paper": "mit Papierfarbe übermalt",
+        "clone": "Ziffer geklont",
+    }
+    out = [
+        "# Eval — Pixel-Forensik auf Scans (simuliert)",
+        "",
+        f"{N} Abrechnungen je Typ, 3 Layouts.",
+        "",
+        "| Typ | als übermalt markiert |",
+        "|---|---|",
+    ]
     out += [f"| {names[k]} | {flagged[k]}/{N} |" for k in KINDS]
     if real_flag is not None:
         out += ["", f"Echter Scan (DATEV-Muster 2009): {'markiert (Fehlalarm)' if real_flag else 'nicht markiert'}"]
-    out += ["", "Klon-Erkennung (Rauschmuster-Korrelation) und Kantenschärfe wurden gemessen, trennten nach",
-            "JPEG-Kompression aber nicht zuverlässig — daher nicht eingebaut (siehe README)."]
+    out += [
+        "",
+        "Klon-Erkennung (Rauschmuster-Korrelation) und Kantenschärfe wurden gemessen, trennten nach",
+        "JPEG-Kompression aber nicht zuverlässig — daher nicht eingebaut (siehe README).",
+    ]
     (ROOT / "eval" / "results_scans.md").write_text("\n".join(out) + "\n", encoding="utf-8")
     print("\n".join(out))
 

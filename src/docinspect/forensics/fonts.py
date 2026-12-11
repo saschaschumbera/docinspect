@@ -27,17 +27,25 @@ def font_key(basefont: str) -> str:
 
 def amount_fonts(view: DocumentView) -> Finding:
     """Alle Beträge stehen in derselben Schriftfamilie; ein nachträglich gesetzter Wert oft nicht."""
-    amounts = [(s.text, font_family(s.raw["font"])) for page in view.pages for s in page.spans
-               if AMOUNT_RE.match(s.text)]
+    amounts = [
+        (s.text, font_family(s.raw["font"])) for page in view.pages for s in page.spans if AMOUNT_RE.match(s.text)
+    ]
     if len(amounts) < 3:
-        return Finding(rule_id="PDF_SCHRIFT", severity="info", passed=True,
-                       message="Zu wenige Beträge als Text gefunden (Scan?), Schriftprüfung entfällt")
+        return Finding(
+            rule_id="PDF_SCHRIFT",
+            severity="info",
+            passed=True,
+            message="Zu wenige Beträge als Text gefunden (Scan?), Schriftprüfung entfällt",
+        )
     main, _ = Counter(font for _, font in amounts).most_common(1)[0]
     odd = [f"{text} ({font})" for text, font in amounts if font != main]
     return Finding(
-        rule_id="PDF_SCHRIFT", severity="hard", passed=not odd,
+        rule_id="PDF_SCHRIFT",
+        severity="hard",
+        passed=not odd,
         message="Alle Beträge sind in derselben Schriftart gesetzt",
-        expected=main, actual=", ".join(odd) if odd else None,
+        expected=main,
+        actual=", ".join(odd) if odd else None,
     )
 
 
@@ -52,7 +60,9 @@ def duplicate_fonts(view: DocumentView) -> Finding:
             seen.setdefault(font_key(rest[2]), set()).add(xref)
         dups |= {key for key, xrefs in seen.items() if len(xrefs) > 1}
     return Finding(
-        rule_id="PDF_SCHRIFT_DOPPELT", severity="soft", passed=not dups,
+        rule_id="PDF_SCHRIFT_DOPPELT",
+        severity="soft",
+        passed=not dups,
         message="Jede Schrift ist nur einmal eingebettet",
         actual=f"mehrfach eingebettet: {', '.join(sorted(dups))}" if dups else None,
     )

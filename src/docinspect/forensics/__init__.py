@@ -6,7 +6,7 @@ neues Modul plus ein Eintrag in CHECKS; die Seiten werden trotzdem nur einmal an
 
 from pathlib import Path
 
-import fitz
+import pymupdf
 
 from ..models import Finding
 from .fonts import amount_fonts, duplicate_fonts
@@ -19,8 +19,15 @@ from .text_layer import is_scan, lines_from_words, page_visible_text
 from .view import Check, DocumentView
 
 CHECKS: list[Check] = [
-    covered_text, invisible_text, amount_fonts, amount_geometry, duplicate_fonts,
-    appended_content, painted_over, authoring_tool, incremental_updates,
+    covered_text,
+    invisible_text,
+    amount_fonts,
+    amount_geometry,
+    duplicate_fonts,
+    appended_content,
+    painted_over,
+    authoring_tool,
+    incremental_updates,
 ]
 
 __all__ = ["CHECKS", "Check", "DocumentView", "analyze_pdf", "is_scan", "lines_from_words", "page_visible_text"]
@@ -34,7 +41,7 @@ def analyze_pdf(path: str | Path) -> list[Finding]:
     """Alle Forensik-Prüfungen auf einem PDF; beschädigte oder geschützte Dateien ergeben einen Zugriffsbefund."""
     raw = Path(path).read_bytes()
     try:
-        doc = fitz.open(stream=raw, filetype="pdf")
+        doc = pymupdf.open(stream=raw, filetype="pdf")
     except Exception:
         return _access_problem("PDF ist beschädigt oder nicht lesbar — automatische Prüfung nicht möglich")
     with doc:

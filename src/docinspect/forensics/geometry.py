@@ -10,14 +10,20 @@ from .view import DocumentView, PageView
 def _amounts_with_geometry(page: PageView) -> list[dict]:
     """Sichtbare Beträge mit Schriftgröße, Grundlinie und rechter Kante der letzten Ziffer (ein DATEV-Minus
     dahinter zählt nicht) sowie der Grundlinie der Beschriftung links in derselben Zeile."""
-    amounts, others = [], []
+    amounts: list[dict] = []
+    others: list[dict] = []
     for span in page.spans:
         if span.covered or span.invisible:
             continue
         raw = span.raw
         digits = [c for c in raw["chars"] if chr(c[0]).isdigit()]
-        entry = {"text": span.text, "size": raw["size"], "base": raw["chars"][0][2][1],
-                 "x0": raw["bbox"][0], "right": digits[-1][3][2] if digits else raw["bbox"][2]}
+        entry = {
+            "text": span.text,
+            "size": raw["size"],
+            "base": raw["chars"][0][2][1],
+            "x0": raw["bbox"][0],
+            "right": digits[-1][3][2] if digits else raw["bbox"][2],
+        }
         (amounts if AMOUNT_RE.match(span.text) else others).append(entry)
     for a in amounts:
         row = [o["base"] for o in others if o["x0"] < a["x0"] and abs(o["base"] - a["base"]) < 3]
@@ -60,7 +66,9 @@ def amount_geometry(view: DocumentView) -> Finding:
             if a["label_base"] is not None and 0.5 < abs(a["base"] - a["label_base"]) < 3:
                 issues.append(f"{a['text']}: {a['base'] - a['label_base']:+.1f} pt neben der Zeilengrundlinie")
     return Finding(
-        rule_id="PDF_GEOMETRIE", severity="soft", passed=not issues,
+        rule_id="PDF_GEOMETRIE",
+        severity="soft",
+        passed=not issues,
         message="Beträge einer Spalte haben dieselbe Schriftgröße, rechte Kante und Zeilengrundlinie",
         actual="; ".join(issues[:6]) if issues else None,
     )

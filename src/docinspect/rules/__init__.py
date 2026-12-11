@@ -32,8 +32,14 @@ def check_fields(p: Payslip, as_of: date | None = None) -> list[Finding]:
         findings += freshness(p, as_of)
     rates = RATES.get(p.period_year)
     if rates is None:
-        findings.append(Finding(rule_id="SV_SKIP", severity="info", passed=True,
-                                message=f"Keine Rechengrößen für {p.period_year} hinterlegt, SV-Prüfung entfällt"))
+        findings.append(
+            Finding(
+                rule_id="SV_SKIP",
+                severity="info",
+                passed=True,
+                message=f"Keine Rechengrößen für {p.period_year} hinterlegt, SV-Prüfung entfällt",
+            )
+        )
     else:
         findings += social_security(p, rates)
     return findings

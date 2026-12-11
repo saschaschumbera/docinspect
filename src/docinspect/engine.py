@@ -3,11 +3,19 @@
 from datetime import date
 from pathlib import Path
 
-import fitz
+import pymupdf
 
 from .employer import check_employer
-from .extract import (ExtractionError, extract_from_redacted, injection_finding, pdf_text, redact_for_ai,
-                      to_payslip, unverified, verify)
+from .extract import (
+    ExtractionError,
+    extract_from_redacted,
+    injection_finding,
+    pdf_text,
+    redact_for_ai,
+    to_payslip,
+    unverified,
+    verify,
+)
 from .forensics import DocumentView, analyze_pdf
 from .models import Finding, Payslip, Report
 from .pseudonymize import mentions_name
@@ -25,18 +33,25 @@ def check(payslip: Payslip, pdf_path: str | Path | None = None) -> Report:
 
 def _scan_finding(pdf_path: str | Path) -> list[Finding]:
     try:
-        doc = fitz.open(pdf_path)
+        doc = pymupdf.open(pdf_path)
     except Exception:
         return []
     with doc:
         if doc.needs_pass or not any(page.is_scan for page in DocumentView(doc).pages):
             return []
-    return [Finding(rule_id="PDF_SCAN", severity="info", passed=True,
-                    message="Bild-PDF per OCR gelesen: PDF-Forensik greift nicht, Werte wurden gegen den OCR-Text belegt")]
+    return [
+        Finding(
+            rule_id="PDF_SCAN",
+            severity="info",
+            passed=True,
+            message="Bild-PDF per OCR gelesen: PDF-Forensik greift nicht, Werte wurden gegen den OCR-Text belegt",
+        )
+    ]
 
 
-def check_extracted(raw: dict, pdf_path: str | Path, text: str | None = None,
-                    as_of: date | None = None) -> tuple[Payslip | None, Report]:
+def check_extracted(
+    raw: dict, pdf_path: str | Path, text: str | None = None, as_of: date | None = None
+) -> tuple[Payslip | None, Report]:
     """Regeln + Belegprüfung + Forensik auf bereits extrahierten Rohwerten.
     text: bereits gelesener Dokumenttext (spart erneutes Lesen bzw. OCR)."""
     text = pdf_text(pdf_path) if text is None else text
@@ -54,14 +69,21 @@ def _employer_findings(payslip: Payslip, names: list[str]) -> list[Finding]:
     employer = f"{payslip.employer_name} {payslip.employer_address}"
     if mentions_name(employer, names):
         # Einzelunternehmen tragen oft den Namen der Person — der ginge sonst im Klartext an die Websuche.
-        return [Finding(rule_id="AG_EXISTENZ", severity="soft", passed=False,
-                        message="Arbeitgeber-Recherche ausgelassen: Firmenname oder -anschrift enthält den Namen "
-                                "der Person (Einzelunternehmen?) — manuell prüfen")]
+        return [
+            Finding(
+                rule_id="AG_EXISTENZ",
+                severity="soft",
+                passed=False,
+                message="Arbeitgeber-Recherche ausgelassen: Firmenname oder -anschrift enthält den Namen "
+                "der Person (Einzelunternehmen?) — manuell prüfen",
+            )
+        ]
     return check_employer(payslip.employer_name, payslip.employer_address)
 
 
-def inspect_pdf(pdf_path: str | Path, names: list[str], web: bool = True,
-                as_of: date | None = None) -> tuple[Payslip | None, Report]:
+def inspect_pdf(
+    pdf_path: str | Path, names: list[str], web: bool = True, as_of: date | None = None
+) -> tuple[Payslip | None, Report]:
     """Gesamter Ablauf: Text lesen → Gates (Abrechnung? Anweisungen an eine KI?) → Pseudonymisierung →
     KI-Extraktion → Belegprüfung → Regeln → Forensik → Arbeitgeber (web).
 
@@ -78,8 +100,9 @@ def inspect_pdf(pdf_path: str | Path, names: list[str], web: bool = True,
         redacted = redact_for_ai(text, names)
         raw = extract_from_redacted(redacted)
     except ExtractionError as e:
-        return None, make_report(analyze_pdf(pdf_path) + _scan_finding(pdf_path)
-                                 + [injection_finding(text), manual_check(str(e))])
+        return None, make_report(
+            analyze_pdf(pdf_path) + _scan_finding(pdf_path) + [injection_finding(text), manual_check(str(e))]
+        )
 
     payslip, report = check_extracted(raw, pdf_path, text, as_of)
     findings = report.findings

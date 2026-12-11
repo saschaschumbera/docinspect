@@ -14,7 +14,7 @@ dependencies = [
 
 [project.optional-dependencies]
 web = ["fastapi>=0.110", "uvicorn>=0.29", "python-multipart>=0.0.9"]
-dev = ["pytest>=8", "httpx>=0.27"]
+dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.8", "mypy>=1.13"]
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -29,3 +29,22 @@ docinspect = ["static/*.html"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["src/docinspect/pap"]  # aus der amtlichen BMF-XML generiert, nicht von Hand verändert
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# Der Extraktions-Prompt bleibt wortgleich: Er ist Teil des Cache-Schlüssels der Eval-Extraktionen.
+"src/docinspect/extract/schema.py" = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src/docinspect"]
+exclude = ["src/docinspect/pap/"]
+ignore_missing_imports = true
+check_untyped_defs = true

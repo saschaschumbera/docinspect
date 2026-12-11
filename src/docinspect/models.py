@@ -8,7 +8,7 @@ from pydantic import BaseModel
 class Payslip(BaseModel):
     """Die sichtbaren Werte einer Gehaltsabrechnung (das, was ein Prüfer liest)."""
 
-    employer_name: str = ""     # Pflichtangabe nach § 108 GewO; Fehlen meldet ID_ARBEITGEBER
+    employer_name: str = ""  # Pflichtangabe nach § 108 GewO; Fehlen meldet ID_ARBEITGEBER
     employer_address: str = ""
     betriebsnummer: str | None = None
 
@@ -27,9 +27,11 @@ class Payslip(BaseModel):
 
     brutto: Decimal
     einmalzahlungen: Decimal = Decimal("0")  # im Brutto enthalten (Bonus, Weihnachtsgeld …)
-    sv_brutto: Decimal | None = None         # Bemessungsgrundlage RV/AV, falls abweichend ausgewiesen
-    steuer_brutto: Decimal | None = None     # laufendes steuerpflichtiges Brutto, falls abweichend ausgewiesen
-    lst_jahresausgleich: Decimal | None = None  # ausgewiesener Lohnsteuer-Jahresausgleich (meist Dezember), Betrag ohne Vorzeichen
+    sv_brutto: Decimal | None = None  # Bemessungsgrundlage RV/AV, falls abweichend ausgewiesen
+    steuer_brutto: Decimal | None = None  # laufendes steuerpflichtiges Brutto, falls abweichend ausgewiesen
+    lst_jahresausgleich: Decimal | None = (
+        None  # ausgewiesener Lohnsteuer-Jahresausgleich (meist Dezember), Betrag ohne Vorzeichen
+    )
     # Fehlende Abzugszeilen gelten als 0; ARITH_NETTO deckt Extraktionslücken trotzdem auf.
     lohnsteuer: Decimal = Decimal("0")
     soli: Decimal = Decimal("0")
@@ -45,6 +47,7 @@ class Payslip(BaseModel):
 
 
 Severity = Literal["hard", "soft", "info"]
+Verdict = Literal["GREEN", "YELLOW", "RED"]
 
 
 class Finding(BaseModel):
@@ -57,7 +60,7 @@ class Finding(BaseModel):
 
 
 class Report(BaseModel):
-    verdict: Literal["GREEN", "YELLOW", "RED"]
+    verdict: Verdict
     findings: list[Finding]
     sent_to_ai: str | None = None  # genau der Text, der an das Modell ging; None = nichts versendet
 

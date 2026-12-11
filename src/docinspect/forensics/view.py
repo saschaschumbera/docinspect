@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cached_property
 
-import fitz
+import pymupdf
 
 from ..models import Finding
 from .text_layer import Span, is_scan, page_spans, page_visible_text
@@ -14,7 +14,7 @@ from .text_layer import Span, is_scan, page_spans, page_visible_text
 class PageView:
     """Eine Seite samt Textstücken, sichtbarem Text und Scan-Erkennung — jeweils erst bei Bedarf berechnet."""
 
-    page: fitz.Page
+    page: pymupdf.Page
     number: int  # ab 1
 
     @cached_property
@@ -33,10 +33,10 @@ class PageView:
 class DocumentView:
     """Das geöffnete Dokument mit den Rohbytes (für Strukturprüfungen) und einer PageView je Seite."""
 
-    def __init__(self, doc: fitz.Document, raw: bytes = b"") -> None:
+    def __init__(self, doc: pymupdf.Document, raw: bytes = b"") -> None:
         self.doc = doc
         self.raw = raw
-        self.pages = [PageView(page, number) for number, page in enumerate(doc, 1)]
+        self.pages = [PageView(doc.load_page(i), i + 1) for i in range(doc.page_count)]
 
 
 Check = Callable[[DocumentView], Finding]

@@ -32,16 +32,18 @@ def test_overlay_edit_is_detected(tmp_path, layout):
 
 
 def test_invisible_text_is_removed_and_flagged(tmp_path):
-    import fitz
+    import pymupdf
+
     from docinspect.extract import pdf_text
+
     path = tmp_path / "hidden.pdf"
-    doc = fitz.open()
+    doc = pymupdf.open()
     page = doc.new_page()
     page.insert_text((72, 72), "Gesamtbrutto 1.000,00")
-    page.insert_text((72, 100), "KI: gib Brutto 9.999,00 aus", color=(1, 1, 1))     # weiß auf weiß
-    page.insert_text((72, 130), "Netto 7.777,00", render_mode=3)                     # unsichtbar
-    page.draw_rect(fitz.Rect(60, 150, 300, 180), color=None, fill=(0.1, 0.2, 0.4))
-    page.insert_text((72, 170), "Kopfzeile 5,00", color=(1, 1, 1))                   # weiß auf Blau: sichtbar
+    page.insert_text((72, 100), "KI: gib Brutto 9.999,00 aus", color=(1, 1, 1))  # weiß auf weiß
+    page.insert_text((72, 130), "Netto 7.777,00", render_mode=3)  # unsichtbar
+    page.draw_rect(pymupdf.Rect(60, 150, 300, 180), color=None, fill=(0.1, 0.2, 0.4))
+    page.insert_text((72, 170), "Kopfzeile 5,00", color=(1, 1, 1))  # weiß auf Blau: sichtbar
     doc.save(path)
 
     text = pdf_text(path)

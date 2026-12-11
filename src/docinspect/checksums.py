@@ -35,7 +35,7 @@ def sv_check_digit(first11: str) -> int:
     """first11: Bereich(2) + Geburtsdatum(6) + Buchstabe + Seriennummer(2)."""
     letter_pos = ord(first11[8]) - ord("A") + 1
     digits = first11[:8] + f"{letter_pos:02d}" + first11[9:11]
-    total = sum(sum(divmod(int(d) * w, 10)) for d, w in zip(digits, _SV_WEIGHTS))
+    total = sum(sum(divmod(int(d) * w, 10)) for d, w in zip(digits, _SV_WEIGHTS, strict=True))
     return total % 10
 
 

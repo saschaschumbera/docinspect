@@ -11,33 +11,37 @@ import json
 import sys
 from pathlib import Path
 
-import fitz
+import pymupdf
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from docinspect.engine import check_extracted  # noqa: E402
-from docinspect.extract import (PROMPT, SCHEMA, ExtractionError, extract_from_redacted, pdf_text,  # noqa: E402
-                                redact_for_ai)
+from docinspect.extract import PROMPT, SCHEMA, ExtractionError, extract_from_redacted, pdf_text, redact_for_ai  # noqa: E402
 
 SAMPLES = ROOT / "data" / "samples"
 CACHE = ROOT / "data" / "extracted_samples"
 SKIP = {"datev_muster_2026.pdf"}  # Sammeldokument; Abrechnungsseiten liegen als datev_2026_lngn16_*.pdf vor
 # Name der Person, wie ihn die Bank aus dem Antrag kennt (für die Pseudonymisierung).
 NAMES = {
-    "abacuslohn": "Marlene Meier", "datev_2026_lngn16_a": "Robert-Muster Wichtig",
-    "datev_2026_lngn16_b": "Melanie-Muster Sommer", "haufe_2017": "Andreas Angestellter",
-    "kanzlei_baunach": "Irene Mustermeister", "logn15_einmalbezug": "Max Mustermann",
-    "powerlohn": "Max Mustermann", "snk_logn10": "Max Muster", "diepa_2025": "Erika Mustermann",
+    "abacuslohn": "Marlene Meier",
+    "datev_2026_lngn16_a": "Robert-Muster Wichtig",
+    "datev_2026_lngn16_b": "Melanie-Muster Sommer",
+    "haufe_2017": "Andreas Angestellter",
+    "kanzlei_baunach": "Irene Mustermeister",
+    "logn15_einmalbezug": "Max Mustermann",
+    "powerlohn": "Max Mustermann",
+    "snk_logn10": "Max Muster",
+    "diepa_2025": "Erika Mustermann",
 }
 
 
 def first_page(path: Path) -> Path:
-    with fitz.open(path) as doc:
+    with pymupdf.open(path) as doc:
         if len(doc) == 1:
             return path
         out = CACHE / f"{path.stem}.p1.pdf"
-        single = fitz.open()
+        single = pymupdf.open()
         single.insert_pdf(doc, from_page=0, to_page=0)
         single.set_metadata(doc.metadata)  # Herkunft (PDF_ERZEUGER) muss erhalten bleiben
         single.save(out)
@@ -67,10 +71,14 @@ def main() -> None:
             out += [f"## {pdf.stem} — keine automatische Prüfung", "", f"- {e}", ""]
             continue
         payslip, report = check_extracted(raw, page, text)
-        head = f"{raw.get('period_month')}/{raw.get('period_year')}, Brutto {raw.get('brutto')}, Netto {raw.get('netto')}"
+        head = (
+            f"{raw.get('period_month')}/{raw.get('period_year')}, Brutto {raw.get('brutto')}, Netto {raw.get('netto')}"
+        )
         out += [f"## {pdf.stem} — {report.verdict}", "", f"Extrahiert: {head}", ""]
         for f in report.failed:
-            out.append(f"- **{f.rule_id}** ({f.severity}): {f.message} — Soll: {f.expected or '–'} · Ist: {f.actual or '–'}")
+            out.append(
+                f"- **{f.rule_id}** ({f.severity}): {f.message} — Soll: {f.expected or '–'} · Ist: {f.actual or '–'}"
+            )
         out.append("")
     target = ROOT / "eval" / "results_samples.md"
     target.write_text("\n".join(out) + "\n", encoding="utf-8")

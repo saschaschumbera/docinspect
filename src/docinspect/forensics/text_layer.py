@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-import fitz
+import pymupdf
 
 AMOUNT_RE = re.compile(r"^-?\d{1,3}(\.\d{3})*,\d{2}$")
 _HAS_AMOUNT = re.compile(r"\d,\d{2}\b|\d{4,}")
@@ -32,7 +32,7 @@ def span_text(span: dict) -> str:
     return "".join(chr(c[0]) for c in span["chars"]).strip()
 
 
-def overlap_ratio(a: fitz.Rect, b: fitz.Rect) -> float:
+def overlap_ratio(a: pymupdf.Rect, b: pymupdf.Rect) -> float:
     inter = a & b
     if inter.is_empty or a.is_empty:
         return 0.0
@@ -56,12 +56,12 @@ def _is_white(color) -> bool:
     return bool(color) and luminance(color) >= _WHITE
 
 
-def is_scan(page: fitz.Page, text: str) -> bool:
+def is_scan(page: pymupdf.Page, text: str) -> bool:
     """Bild-PDF: kaum Beträge in der sichtbaren Textebene, aber ein Bild auf der Seite."""
     return len(_HAS_AMOUNT.findall(text)) < 5 and bool(page.get_images())
 
 
-def page_spans(page: fitz.Page) -> list[Span]:
+def page_spans(page: pymupdf.Page) -> list[Span]:
     """Alle nicht leeren Textstücke der Seite, markiert als überdeckt und/oder unsichtbar."""
     fills = [d for d in page.get_drawings() if d.get("fill") and "f" in (d.get("type") or "")]
     white_fills = [d for d in fills if _is_white(d["fill"])]
@@ -69,12 +69,16 @@ def page_spans(page: fitz.Page) -> list[Span]:
     for span in page.get_texttrace():
         if not span_text(span):
             continue
-        rect = fitz.Rect(span["bbox"])
+        rect = pymupdf.Rect(span["bbox"])
         covered = any(d["seqno"] > span["seqno"] and overlap_ratio(rect, d["rect"]) > 0.5 for d in white_fills)
         below = [d for d in fills if d["seqno"] < span["seqno"] and overlap_ratio(rect, d["rect"]) > 0.5]
         background = luminance(max(below, key=lambda d: d["seqno"])["fill"]) if below else 1.0
-        invisible = (span["type"] == 3 or span.get("opacity", 1) < 0.05 or span["size"] < 1
-                     or abs(luminance(span["color"]) - background) < _MIN_CONTRAST)
+        invisible = (
+            span["type"] == 3
+            or span.get("opacity", 1) < 0.05
+            or span["size"] < 1
+            or abs(luminance(span["color"]) - background) < _MIN_CONTRAST
+        )
         out.append(Span(span, covered, invisible))
     return out
 
@@ -93,7 +97,7 @@ def lines_from_words(words: list[tuple]) -> str:
     return "\n".join(" ".join(t for _, _, t in sorted(line, key=lambda w: w[1])) for line in lines)
 
 
-def page_visible_text(page: fitz.Page, spans: list[Span] | None = None) -> str:
+def page_visible_text(page: pymupdf.Page, spans: list[Span] | None = None) -> str:
     """Text, wie ihn ein Mensch sieht.
 
     Nutzt MuPDFs Worterkennung (setzt Leerzeichen auch bei einzeln positionierten
@@ -102,7 +106,10 @@ def page_visible_text(page: fitz.Page, spans: list[Span] | None = None) -> str:
     weil er nicht Teil des verdeckten Textes ist.
     """
     spans = page_spans(page) if spans is None else spans
-    hidden = [(fitz.Rect(s.raw["bbox"]), s.text) for s in spans if s.covered or s.invisible]
-    words = [w for w in page.get_text("words")
-             if not any(w[4] in text and overlap_ratio(fitz.Rect(w[:4]), r) > 0.5 for r, text in hidden)]
+    hidden = [(pymupdf.Rect(s.raw["bbox"]), s.text) for s in spans if s.covered or s.invisible]
+    words = [
+        w
+        for w in page.get_text("words")
+        if not any(w[4] in text and overlap_ratio(pymupdf.Rect(w[:4]), r) > 0.5 for r, text in hidden)
+    ]
     return lines_from_words(words)

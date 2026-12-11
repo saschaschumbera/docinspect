@@ -22,7 +22,15 @@ def slip():
 
 def test_generated_payslips_pass_all_rules():
     rng = Random(7)
-    for profile in ["standard", "entry_this_year", "bonus_earlier", "bonus_this_month", "pkv", "sachsen", "raise_small"]:
+    for profile in [
+        "standard",
+        "entry_this_year",
+        "bonus_earlier",
+        "bonus_this_month",
+        "pkv",
+        "sachsen",
+        "raise_small",
+    ]:
         for _ in range(10):
             p = build(make_spec(rng, profile))
             assert check(p).verdict == "GREEN", (profile, _failed(p))
@@ -44,7 +52,9 @@ def test_raised_brutto_breaks_social_security(slip):
 
 
 def test_midijob_skips_social_security(slip):
-    p = slip.model_copy(update={"brutto": D("1500.00"), "rv_an": D("0"), "av_an": D("0"), "kv_an": D("1"), "pv_an": D("1")})
+    p = slip.model_copy(
+        update={"brutto": D("1500.00"), "rv_an": D("0"), "av_an": D("0"), "kv_an": D("1"), "pv_an": D("1")}
+    )
     findings = [f for f in check_fields(p) if f.rule_id.startswith("SV_")]
     assert [f.rule_id for f in findings] == ["SV_SKIP"]
 
@@ -57,8 +67,9 @@ def test_contributions_capped_at_bbg(slip):
 
 def test_pv_childless_surcharge_requires_age_23(slip):
     base = min(slip.brutto, D("5812.50"))
-    young = slip.model_copy(update={"pv_kinder": 0, "birth_date": date(2005, 1, 1),
-                                    "pv_an": (base * D("0.018")).quantize(D("0.01"))})
+    young = slip.model_copy(
+        update={"pv_kinder": 0, "birth_date": date(2005, 1, 1), "pv_an": (base * D("0.018")).quantize(D("0.01"))}
+    )
     assert "SV_PV" not in _failed(young)
     old = young.model_copy(update={"birth_date": date(1980, 1, 1)})
     assert "SV_PV" in _failed(old)
@@ -86,7 +97,8 @@ def test_ytd_below_monthly_brutto_is_hard(slip):
 
 def test_one_off_payment_does_not_trigger_ytd(slip):
     bonus = D("2000")
-    p = slip.model_copy(update={"brutto": slip.brutto + bonus, "einmalzahlungen": bonus,
-                                "ytd_brutto": slip.ytd_brutto + bonus})
+    p = slip.model_copy(
+        update={"brutto": slip.brutto + bonus, "einmalzahlungen": bonus, "ytd_brutto": slip.ytd_brutto + bonus}
+    )
     assert "YTD_AVG" not in _failed(p)
     assert "YTD_AVG" in _failed(p.model_copy(update={"einmalzahlungen": D("0")}))

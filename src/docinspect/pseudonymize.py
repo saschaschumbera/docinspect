@@ -31,16 +31,31 @@ _PATTERNS = [
     ("STEUERID", re.compile(r"\b(?:\d{11}|\d{2} \d{3} \d{3} \d{3})\b")),  # nur amtliche Schreibweisen
     ("DATUM", re.compile(r"\b\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2})\b")),
     # "Hafenweg 14", "Virnsberger Str. 63" — aber nicht "Stellplatz 40,00" oder DATEV "Stellplatz 4000"
-    ("ADRESSE", re.compile(r"\b(?![\wäöüß]*(?:stellplatz|parkplatz|arbeitsplatz|arbeitsweg|heimweg)\b)"
-                           r"[A-ZÄÖÜ][\wäöüß.\-]*?\s?(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)"
-                           r"\s*\d{1,4}[a-z]?(?:\s?-\s?\d{1,4})?\b" + _NOT_AN_AMOUNT, re.I)),
+    (
+        "ADRESSE",
+        re.compile(
+            r"\b(?![\wäöüß]*(?:stellplatz|parkplatz|arbeitsplatz|arbeitsweg|heimweg)\b)"
+            r"[A-ZÄÖÜ][\wäöüß.\-]*?\s?(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)"
+            r"\s*\d{1,4}[a-z]?(?:\s?-\s?\d{1,4})?\b" + _NOT_AN_AMOUNT,
+            re.I,
+        ),
+    ),
     # Konfession (Kirchensteuermerkmal) — besondere Kategorie nach Art. 9 DSGVO
-    ("KONF", re.compile(r"\b(?:rk|ev|ak|lt|rf|fa|fb|fg|fm|fr|fs|ib|ih|il|is|iw|jd|jh|römisch-katholisch|"
-                        r"katholisch|evangelisch|altkatholisch|freireligiös|israelitisch|jüdisch)\b", re.I)),
+    (
+        "KONF",
+        re.compile(
+            r"\b(?:rk|ev|ak|lt|rf|fa|fb|fg|fm|fr|fs|ib|ih|il|is|iw|jd|jh|römisch-katholisch|"
+            r"katholisch|evangelisch|altkatholisch|freireligiös|israelitisch|jüdisch)\b",
+            re.I,
+        ),
+    ),
 ]
 # Kontonummer/BLZ: nur die Zahl hinter der Beschriftung ersetzen
-_KONTO = re.compile(r"\b(Konto(?:nummer|[\s.\-]*nr\.?)?|Kto(?:[\s.\-]*nr)?\.?|Bankleitzahl|BLZ)"
-                    r"([:\s.\-]*)(\d{5,10})\b" + _NOT_AN_AMOUNT, re.I)
+_KONTO = re.compile(
+    r"\b(Konto(?:nummer|[\s.\-]*nr\.?)?|Kto(?:[\s.\-]*nr)?\.?|Bankleitzahl|BLZ)"
+    r"([:\s.\-]*)(\d{5,10})\b" + _NOT_AN_AMOUNT,
+    re.I,
+)
 
 
 def _label(kind: str, value: str) -> str:
@@ -133,7 +148,11 @@ def pseudonymize(text: str, names: list[str]) -> Pseudonymized:
     for part in _name_parts(names):
         out = _name_regex(part).sub(lambda m: token("NAME", m.group(0)), out)
     for kind, pattern in _PATTERNS:
-        out = pattern.sub(lambda m, kind=kind: token(_label(kind, m.group(0)), m.group(0)), out)
+
+        def labelled(m: re.Match[str], kind: str = kind) -> str:
+            return token(_label(kind, m.group(0)), m.group(0))
+
+        out = pattern.sub(labelled, out)
     out = _KONTO.sub(lambda m: m.group(1) + m.group(2) + token("ID", m.group(3)), out)
     for compact in birth_dates:
         out = re.sub(rf"(?<!\d){compact}(?!\d)", lambda m: token("DATUM", m.group(0)), out)
@@ -143,5 +162,7 @@ def pseudonymize(text: str, names: list[str]) -> Pseudonymized:
     leftovers += [p for p in _name_parts(names) if _name_regex(p).search(out)]
     leftovers += [d for d in birth_dates if re.search(rf"(?<!\d){d}(?!\d)", out)]
     if leftovers:
-        raise PseudonymizationError(f"{len(leftovers)} personenbezogene Werte nicht ersetzbar — Abbruch, nichts versendet")
+        raise PseudonymizationError(
+            f"{len(leftovers)} personenbezogene Werte nicht ersetzbar — Abbruch, nichts versendet"
+        )
     return result

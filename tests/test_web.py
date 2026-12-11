@@ -24,24 +24,31 @@ def test_shows_exactly_what_was_sent(monkeypatch, pdf):
     sent = []
     monkeypatch.setattr("docinspect.engine.extract_from_redacted", lambda redacted: sent.append(redacted.text) or {})
     client = TestClient(web.app)
-    res = client.post("/api/check", files={"file": ("a.pdf", path.read_bytes(), "application/pdf")},
-                      data={"name": payslip.employee_name, "web": "false"})
+    res = client.post(
+        "/api/check",
+        files={"file": ("a.pdf", path.read_bytes(), "application/pdf")},
+        data={"name": payslip.employee_name, "web": "false"},
+    )
     assert res.status_code == 200
     body = res.json()
-    assert body["redacted_text"] == sent[0]          # angezeigt wird genau das, was die KI bekam
+    assert body["redacted_text"] == sent[0]  # angezeigt wird genau das, was die KI bekam
     assert body["replaced"] > 0
     for part in payslip.employee_name.split():
         assert part not in body["redacted_text"]
 
 
 def test_shows_nothing_when_nothing_was_sent(monkeypatch, tmp_path):
-    import fitz
+    import pymupdf
+
     letter = tmp_path / "letter.pdf"
-    doc = fitz.open()
+    doc = pymupdf.open()
     doc.new_page().insert_text((72, 72), "Sehr geehrte Damen und Herren")
     doc.save(letter)
-    res = TestClient(web.app).post("/api/check", files={"file": ("l.pdf", letter.read_bytes(), "application/pdf")},
-                                   data={"name": "Erika Mustermann", "web": "false"})
+    res = TestClient(web.app).post(
+        "/api/check",
+        files={"file": ("l.pdf", letter.read_bytes(), "application/pdf")},
+        data={"name": "Erika Mustermann", "web": "false"},
+    )
     assert res.json()["redacted_text"] is None
 
 

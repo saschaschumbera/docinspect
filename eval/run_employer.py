@@ -44,8 +44,12 @@ def _run(item: tuple[str, str, str]) -> dict:
     if path.exists():
         return json.loads(path.read_text(encoding="utf-8"))
     findings = check_employer(name, address)
-    row = {"label": label, "name": name, "address": address,
-           "findings": [json.loads(f.model_dump_json()) for f in findings]}
+    row = {
+        "label": label,
+        "name": name,
+        "address": address,
+        "findings": [json.loads(f.model_dump_json()) for f in findings],
+    }
     path.write_text(json.dumps(row, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"  geprüft: {name}", file=sys.stderr)
     return row
@@ -63,10 +67,15 @@ def main() -> None:
 
     real = [r for r in rows if r["label"] == "real"]
     fake = [r for r in rows if r["label"] == "fake"]
-    out = ["# Eval — Arbeitgeber-Prüfung (Websuche + Belegabruf)", "",
-           f"- Echte Arbeitgeber ohne Hinweis: **{sum(not flagged(r) for r in real)}/{len(real)}**",
-           f"- Erfundene Arbeitgeber mit Hinweis (GELB): **{sum(flagged(r) for r in fake)}/{len(fake)}**", "",
-           "| Typ | Arbeitgeber | Ergebnis | Detail |", "|---|---|---|---|"]
+    out = [
+        "# Eval — Arbeitgeber-Prüfung (Websuche + Belegabruf)",
+        "",
+        f"- Echte Arbeitgeber ohne Hinweis: **{sum(not flagged(r) for r in real)}/{len(real)}**",
+        f"- Erfundene Arbeitgeber mit Hinweis (GELB): **{sum(flagged(r) for r in fake)}/{len(fake)}**",
+        "",
+        "| Typ | Arbeitgeber | Ergebnis | Detail |",
+        "|---|---|---|---|",
+    ]
     for r in rows:
         for f in r["findings"]:
             detail = (f.get("actual") or "").replace("|", "/")[:220]

@@ -14,13 +14,15 @@ kann einer davon der Grund sein.
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
 
 from .models import Payslip
 from .pap.lst2025_1 import Lohnsteuer2025_1
 from .pap.lst2026_1 import Lohnsteuer2026_1
 from .rates import RATES
 
-PAP = {2025: Lohnsteuer2025_1, 2026: Lohnsteuer2026_1}
+# Generierte Klassen (LstGen) ohne Typangaben: Setter/Getter sind nur zur Laufzeit bekannt.
+PAP: dict[int, type[Any]] = {2025: Lohnsteuer2025_1, 2026: Lohnsteuer2026_1}
 
 
 @dataclass
@@ -53,8 +55,14 @@ def official_tax(p: Payslip, kinderfreibetraege: float = 0.0) -> OfficialTax | s
     base_kv = min(sv_brutto, r.bbg_kv)
     zusatz = _cents((p.kv_an / base_kv - r.kv_an_base) * 2 * 100)
     extra = r.pv_sachsen_extra if p.bundesland.strip().lower() == "sachsen" else Decimal(0)
-    pv_index = next((i for i, rate in enumerate(r.pv_an_rates)
-                     if abs(_cents(base_kv * (rate + extra)) - p.pv_an) <= Decimal("0.02")), None)
+    pv_index = next(
+        (
+            i
+            for i, rate in enumerate(r.pv_an_rates)
+            if abs(_cents(base_kv * (rate + extra)) - p.pv_an) <= Decimal("0.02")
+        ),
+        None,
+    )
     if pv_index is None:
         return "Pflegeversicherungs-Satz nicht eindeutig — nicht geprüft"
 
@@ -69,8 +77,8 @@ def official_tax(p: Payslip, kinderfreibetraege: float = 0.0) -> OfficialTax | s
     calc.setZkf(kinderfreibetraege)
     calc.setKvz(zusatz)
     calc.setPkv(0)
-    calc.setPvz(1 if pv_index == 0 else 0)          # Index 0 = kinderlos mit Zuschlag
-    calc.setPva(max(pv_index - 1, 0))               # Abschläge ab dem 2. Kind
+    calc.setPvz(1 if pv_index == 0 else 0)  # Index 0 = kinderlos mit Zuschlag
+    calc.setPva(max(pv_index - 1, 0))  # Abschläge ab dem 2. Kind
     calc.setPvs(1 if extra else 0)
     calc.setKrv(0 if p.rv_an > 0 else 1)
     if hasattr(calc, "setAlv"):

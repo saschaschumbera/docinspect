@@ -5,14 +5,14 @@
 Läuft bewusst nur auf 127.0.0.1: Abrechnungen sind hochsensibel.
 """
 
+import re
 import tempfile
 from datetime import date
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse
-
-import re
 
 from .engine import inspect_pdf
 
@@ -27,7 +27,9 @@ def index() -> str:
 
 
 @app.post("/api/check")
-def check(file: UploadFile = File(...), name: str = Form(...), web: bool = Form(True)) -> dict:
+def check(
+    file: Annotated[UploadFile, File()], name: Annotated[str, Form()], web: Annotated[bool, Form()] = True
+) -> dict:
     data = file.file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise HTTPException(413, "Datei größer als 10 MB")
@@ -52,4 +54,5 @@ def check(file: UploadFile = File(...), name: str = Form(...), web: bool = Form(
 
 def serve(port: int = 8317) -> None:
     import uvicorn
+
     uvicorn.run(app, host="127.0.0.1", port=port)

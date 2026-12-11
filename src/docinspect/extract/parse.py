@@ -63,8 +63,13 @@ def to_payslip(raw: dict) -> Payslip:
             value = de_date(value)
         elif FIELDS[key] is POSTEN:
             # Vorzeichen kommt aus "art", nicht aus der Darstellung im Dokument ("85,00-", "-532,17").
-            key, value = "sonstige_abzuege", sum(
-                (abs(de_amount_to_decimal(p["betrag"])) * (1 if p["art"] == "abzug" else -1) for p in value), Decimal(0))
+            key, value = (
+                "sonstige_abzuege",
+                sum(
+                    (abs(de_amount_to_decimal(p["betrag"])) * (1 if p["art"] == "abzug" else -1) for p in value),
+                    Decimal(0),
+                ),
+            )
         data[key] = value
     try:
         return Payslip(**data)
