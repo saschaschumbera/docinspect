@@ -11,7 +11,7 @@ Wert gilt nur als belegt, wenn er in der im Dokument üblichen Schreibweise im T
 """
 
 from .client import extract_from_redacted, extract_raw, redact_for_ai
-from .document_text import injection_finding, looks_like_payslip, pdf_text
+from .document_text import detect_scan_rotation, injection_finding, looks_like_payslip, pdf_text
 from .errors import ExtractionError
 from .parse import de_amount_to_decimal, de_date, to_payslip
 from .schema import FIELDS, PROMPT, SCHEMA
@@ -24,6 +24,7 @@ __all__ = [
     "ExtractionError",
     "de_amount_to_decimal",
     "de_date",
+    "detect_scan_rotation",
     "extract_from_redacted",
     "extract_raw",
     "injection_finding",

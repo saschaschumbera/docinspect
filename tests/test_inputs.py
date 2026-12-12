@@ -7,7 +7,7 @@ import pymupdf
 import pytest
 
 from docinspect import engine
-from docinspect.extract import ExtractionError, extract_raw, pdf_text
+from docinspect.extract import ExtractionError, extract_raw, looks_like_payslip, pdf_text
 from docinspect.synth.calc import build, make_spec
 from docinspect.synth.render import render
 
@@ -64,3 +64,21 @@ def test_multi_page_payslip_text_includes_all_pages(tmp_path, payslip_pdf):
     doc.save(two)
     text = pdf_text(two)
     assert "Gesamtbrutto" in text and "Anlage" in text
+
+
+def test_rotated_scan_auto_orients_for_ocr(tmp_path, payslip_pdf):
+    """Gedrehte Bild-PDFs (z. B. 90°-Export aus HR-Portalen) werden vor OCR automatisch aufrecht gedreht."""
+    src = pymupdf.open(payslip_pdf)
+    pix = src[0].get_pixmap(dpi=200, alpha=False)
+    scan_path = tmp_path / "rotated_scan.pdf"
+    out = pymupdf.open()
+    page = out.new_page(width=src[0].rect.width, height=src[0].rect.height)
+    page.insert_image(page.rect, stream=pix.tobytes("png"))
+    page.set_rotation(90)
+    out.save(scan_path)
+
+    text = pdf_text(scan_path)
+    assert looks_like_payslip(text)
+    # Wortreihenfolge muss links→rechts und oben→unten sein (nicht rückwärts durch page.rotation)
+    assert "Gesamtbrutto" in text
+    assert text.index("Entgeltabrechnung") < text.index("Auszahlungsbetrag")

@@ -1,166 +1,248 @@
 <!doctype html>
 <html lang="de">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DocInspect</title>
-<style>
-  :root { color-scheme: light dark;
-    --bg: #f6f7f9; --card: #ffffff; --text: #14171c; --muted: #5d6673; --line: #e3e6ea;
-    --red: #c62828; --red-bg: #fdecec; --yellow: #a15c00; --yellow-bg: #fff4e0;
-    --green: #1e7a3c; --green-bg: #e7f5ec; --accent: #1f3a5f; --code: #f0f2f5;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0f1216; --card: #171b21; --text: #e6e9ee; --muted: #98a2b0; --line: #2a3039;
-      --red: #ff6b6b; --red-bg: #3a1c1c; --yellow: #f5b14c; --yellow-bg: #3a2c14;
-      --green: #5fd38a; --green-bg: #15301f; --accent: #8fb3e6; --code: #11151a;
-    }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 880px; margin: 0 auto; padding: 40px 20px 80px; }
-  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
-  .sub { color: var(--muted); margin: 0 0 28px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin-bottom: 16px; }
-  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
-  input[type=text], input[type=file] { width: 100%; padding: 10px 12px; border: 1px solid var(--line);
-         border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  @media (max-width: 640px) { .row { grid-template-columns: 1fr; } }
-  .check { display: flex; align-items: center; gap: 8px; margin: 16px 0; color: var(--muted); font-size: 14px; }
-  button { background: var(--accent); color: var(--card); border: 0; border-radius: 8px; padding: 10px 18px;
-           font: inherit; font-weight: 600; cursor: pointer; }
-  button:disabled { opacity: .5; cursor: wait; }
-  .hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
-  .steps { list-style: none; padding: 0; margin: 0; }
-  .steps li { padding: 4px 0; color: var(--muted); }
-  .steps li.active { color: var(--text); font-weight: 600; }
-  .steps li.active::before { content: "● "; color: var(--accent); }
-  .steps li.done::before { content: "✓ "; color: var(--green); }
-  .verdict { border-radius: 10px; padding: 18px 20px; margin-bottom: 16px; font-weight: 600; font-size: 18px; }
-  .verdict small { display: block; font-weight: 400; font-size: 14px; margin-top: 2px; }
-  .v-RED { background: var(--red-bg); color: var(--red); }
-  .v-YELLOW { background: var(--yellow-bg); color: var(--yellow); }
-  .v-GREEN { background: var(--green-bg); color: var(--green); }
-  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-  .facts div span { display: block; font-size: 12px; color: var(--muted); }
-  .facts div b { font-variant-numeric: tabular-nums; }
-  h2 { font-size: 15px; margin: 0 0 12px; }
-  .finding { border-top: 1px solid var(--line); padding: 10px 0; display: grid; grid-template-columns: 22px 1fr; gap: 8px; }
-  .finding:first-of-type { border-top: 0; }
-  .mark { font-weight: 700; }
-  .s-hard .mark { color: var(--red); } .s-soft .mark { color: var(--yellow); } .ok .mark { color: var(--green); }
-  .rule { font: 12px ui-monospace, Consolas, monospace; color: var(--muted); }
-  .soll { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  details summary { cursor: pointer; color: var(--muted); font-size: 14px; }
-  pre { background: var(--code); border-radius: 8px; padding: 14px; font: 12px/1.45 ui-monospace, Consolas, monospace;
-        white-space: pre-wrap; max-height: 420px; overflow: auto; }
-  .ph { background: var(--accent); color: var(--card); border-radius: 3px; padding: 0 3px; }
-  .error { color: var(--red); }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DocInspect — Forensische Gehaltsabrechnungsprüfung</title>
+  <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-<main>
-  <h1>DocInspect</h1>
-  <p class="sub">Plausibilitäts- und Manipulationsprüfung von Gehaltsabrechnungen für Kreditanträge</p>
-
-  <form class="card" id="form">
-    <div class="row">
-      <div><label for="file">Gehaltsabrechnung (PDF)</label><input type="file" id="file" accept="application/pdf" required></div>
-      <div><label for="name">Name der Person laut Antrag</label><input type="text" id="name" placeholder="z. B. Erika Mustermann" required></div>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <circle cx="11.5" cy="14.5" r="2.5"/>
+          <line x1="13.5" y1="16.5" x2="16" y2="19"/>
+        </svg>
+      </div>
+      <span class="brand-name">DocInspect</span>
+      <span class="local-pill"><span class="dot"></span>Lokal · 127.0.0.1</span>
     </div>
-    <label class="check"><input type="checkbox" id="web" checked> Arbeitgeber online prüfen (nur Name und Anschrift des Arbeitgebers verlassen den Rechner)</label>
-    <button id="go">Prüfen</button>
-    <p class="hint">Name, Kennungen, Datumsangaben, Kontodaten, Straße und Konfession werden vor der KI-Extraktion lokal durch Platzhalter ersetzt.</p>
-  </form>
 
-  <div class="card" id="progress" hidden>
-    <ul class="steps">
-      <li>Text lesen und pseudonymisieren</li>
-      <li>Werte auslesen (KI) und gegen das Dokument belegen</li>
-      <li>Regeln und PDF-Forensik</li>
-      <li>Arbeitgeber recherchieren</li>
-    </ul>
-  </div>
+    <nav class="flow-crumbs" aria-label="Prüfablauf">
+      <span class="flow-crumb active" data-crumb="intake"><span class="num">1</span>Dokument</span>
+      <span class="flow-sep"></span>
+      <span class="flow-crumb" data-crumb="privacy"><span class="num">2</span>Pseudonymisierung</span>
+      <span class="flow-sep"></span>
+      <span class="flow-crumb" data-crumb="forensics"><span class="num">3</span>Forensik &amp; Regeln</span>
+      <span class="flow-sep"></span>
+      <span class="flow-crumb" data-crumb="verdict"><span class="num">4</span>Urteil</span>
+    </nav>
 
-  <div id="result"></div>
-</main>
-<script>
-const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
-const eur = (v) => v == null ? "–" : Number(v).toLocaleString("de-DE", {style: "currency", currency: "EUR"});
-const VERDICT = {
-  RED: ["ROT — Manipulation oder Fehler", "Mindestens ein rechnerisch oder formal unmöglicher Befund."],
-  YELLOW: ["GELB — manuell prüfen", "Auffälligkeiten, die ein Mensch bewerten sollte."],
-  GREEN: ["GRÜN — unauffällig", "Alle Prüfungen bestanden."],
-};
+    <div class="topbar-actions">
+      <div class="mode-switch" id="mode-switch" title="Zwischen Live-KI-Extraktion und lokalem Muster-Lauf wechseln" hidden>
+        <button type="button" class="mode-btn active" data-run-mode="live">Live-KI</button>
+        <button type="button" class="mode-btn" data-run-mode="demo">Muster-Lauf</button>
+      </div>
+      <button type="button" class="btn-ghost" id="btn-new-check" hidden>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+        Neue Prüfung
+      </button>
+    </div>
+  </header>
 
-function animateSteps(web) {
-  const items = [...document.querySelectorAll(".steps li")];
-  items[3].hidden = !web;
-  let i = 0;
-  items.forEach((li) => li.className = "");
-  items[0].className = "active";
-  return setInterval(() => {
-    if (i < items.length - 1 && !items[i + 1].hidden) {
-      items[i].className = "done"; i++; items[i].className = "active";
-    }
-  }, 9000);
-}
+  <main class="workspace">
+    <!-- LEFT: Sticky Interactive 3D WebGL Forensic Stage -->
+    <section class="stage-panel" aria-label="3D-Dokumenten- und Forensikansicht">
+      <div class="stage-header">
+        <div class="stage-title-group">
+          <span class="stage-badge" id="stage-badge">3D WebGL</span>
+          <span class="stage-filename" id="stage-filename">Bereit für PDF-Dokument</span>
+        </div>
+        <span class="stage-meta" id="stage-meta">A4 · Vorschau</span>
+      </div>
 
-function finding(f) {
-  const cls = f.passed ? "ok" : `s-${f.severity}`;
-  const mark = f.passed ? "✓" : f.severity === "hard" ? "✗" : "!";
-  const soll = f.passed ? ""
-    : f.expected ? `<div class="soll">Soll: ${esc(f.expected)} · Ist: ${esc(f.actual || "–")}</div>`
-    : f.actual ? `<div class="soll">${esc(f.actual)}</div>` : "";
-  return `<div class="finding ${cls}"><div class="mark">${mark}</div>
-    <div><div>${esc(f.message)}</div><div class="rule">${esc(f.rule_id)}</div>${soll}</div></div>`;
-}
+      <div class="stage-viewport">
+        <canvas id="gl-canvas"></canvas>
 
-function render(r) {
-  const [title, text] = VERDICT[r.verdict];
-  const failed = r.findings.filter((f) => !f.passed)
-    .sort((a, b) => (a.severity === "hard" ? 0 : 1) - (b.severity === "hard" ? 0 : 1));
-  const passed = r.findings.filter((f) => f.passed && f.severity !== "info");
-  const p = r.payslip;
-  const facts = p ? `<div class="card facts">
-      <div><span>Arbeitgeber</span><b>${esc(p.employer_name || "–")}</b></div>
-      <div><span>Zeitraum</span><b>${String(p.period_month).padStart(2, "0")}/${p.period_year}</b></div>
-      <div><span>Brutto</span><b>${eur(p.brutto)}</b></div>
-      <div><span>Netto</span><b>${eur(p.netto)}</b></div>
-      <div><span>Auszahlung</span><b>${eur(p.auszahlung)}</b></div></div>` : "";
-  const redacted = r.redacted_text == null ? "Es wurde nichts an die KI gesendet."
-    : esc(r.redacted_text).replace(/\[[A-Z]+_\d+\]/g, (m) => `<span class="ph">${m}</span>`);
-  $("result").innerHTML = `
-    <div class="verdict v-${r.verdict}">${title}<small>${text}</small></div>
-    ${facts}
-    <div class="card"><h2>Befunde (${failed.length})</h2>${failed.map(finding).join("") || "<p class='hint'>Keine.</p>"}</div>
-    <div class="card"><details><summary>${passed.length} Prüfungen bestanden</summary>${passed.map(finding).join("")}</details></div>
-    <div class="card"><details><summary>Was die KI gesehen hat (${r.replaced} Werte lokal ersetzt)</summary><pre>${redacted}</pre></details></div>`;
-}
+        <div class="xray-legend" id="xray-legend">
+          <div class="legend-chip"><span class="legend-dot red"></span>Verdeckte Originale</div>
+          <div class="legend-chip"><span class="legend-dot amber"></span>Abdeckboxen</div>
+          <div class="legend-chip"><span class="legend-dot blue"></span>Fremdschrift</div>
+        </div>
 
-$("form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const body = new FormData();
-  body.append("file", $("file").files[0]);
-  body.append("name", $("name").value);
-  body.append("web", $("web").checked);
-  $("go").disabled = true; $("result").innerHTML = ""; $("progress").hidden = false;
-  const timer = animateSteps($("web").checked);
-  try {
-    const res = await fetch("/api/check", {method: "POST", body});
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || res.statusText);
-    render(data);
-  } catch (err) {
-    $("result").innerHTML = `<div class="card error">Fehler: ${esc(err.message)}</div>`;
-  } finally {
-    clearInterval(timer); $("progress").hidden = true; $("go").disabled = false;
-  }
-});
-</script>
+        <div class="stage-hint" id="stage-hint">Ziehen zum Drehen · Scrollen zum Zoomen</div>
+      </div>
+
+      <div class="stage-controls">
+        <div class="seg-group" role="tablist" aria-label="3D-Ansichtsmodus">
+          <button type="button" class="seg-btn active" data-view-mode="flat">Dokument</button>
+          <button type="button" class="seg-btn" data-view-mode="xray" id="btn-xray-mode">
+            Röntgen 3D
+            <span class="pill-count" id="xray-badge-count" hidden>0</span>
+          </button>
+        </div>
+
+        <div class="stage-right-tools">
+          <label class="explode-wrap" id="explode-wrap" hidden>
+            Tiefe
+            <input type="range" id="explode-slider" min="0.2" max="1.4" step="0.05" value="1.0">
+          </label>
+          <button type="button" class="icon-btn" id="btn-orbit" title="Sanfte 3D-Kamerafahrt umschalten">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M3 12h18"/></svg>
+            Orbit
+          </button>
+          <button type="button" class="icon-btn" id="btn-reset-cam" title="Kamera zurücksetzen">Reset</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: Dynamic Inspection Workflow -->
+    <section class="content-col">
+      <!-- STATE A: Intake / Upload Form -->
+      <div id="view-intake" class="animate-in">
+        <form class="card" id="check-form">
+          <div class="intake-eyebrow">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            KI liest Werte · Deterministische Regeln entscheiden
+          </div>
+          <h1 class="intake-title">Gehaltsabrechnung forensisch prüfen</h1>
+          <p class="intake-sub">
+            Erkennt rechnerische Fehler, abweichende Sozialabgaben, überklebte PDF-Beträge, Fremdschriften und erfundene Arbeitgeber — jeder Befund ist mit Soll und Ist belegt.
+          </p>
+
+          <div class="dropzone" id="dropzone">
+            <input type="file" id="file-input" accept="application/pdf">
+            <div class="drop-empty" id="drop-empty">
+              <div class="drop-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              </div>
+              <div class="drop-title">Gehaltsabrechnung (PDF) hier ablegen oder auswählen</div>
+              <div class="drop-sub">Max. 10 MB · Sofortige 3D-Vorschau · Verarbeitung startet erst auf Klick</div>
+            </div>
+            <div class="drop-file-row" id="drop-filled" hidden>
+              <div class="drop-file-info">
+                <div class="file-badge-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </div>
+                <div style="min-width:0">
+                  <div class="file-name" id="selected-filename">abrechnung.pdf</div>
+                  <div class="file-meta" id="selected-filemeta">PDF bereit</div>
+                </div>
+              </div>
+              <span class="file-change-tag">Ändern</span>
+            </div>
+          </div>
+
+          <div class="field-grid">
+            <div class="field">
+              <label for="applicant-name">
+                Name der Person laut Kreditantrag
+                <small>Wird lokal geschwärzt (Fail-Closed)</small>
+              </label>
+              <input type="text" id="applicant-name" class="text-input" placeholder="z. B. Erika Mustermann" required autocomplete="off">
+            </div>
+
+            <label class="toggle-row" for="web-toggle">
+              <div class="toggle-text">
+                <strong>Arbeitgeber online verifizieren</strong>
+                <span>Nur Firmenname und Anschrift werden geprüft — nie bei Einzelunternehmen</span>
+              </div>
+              <span class="switch">
+                <input type="checkbox" id="web-toggle" checked>
+                <span class="switch-track"></span>
+              </span>
+            </label>
+          </div>
+
+          <button type="submit" class="btn-primary" id="btn-submit">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span id="submit-label">Abrechnung jetzt prüfen</span>
+          </button>
+        </form>
+
+        <!-- Curated Synthetic Demo Cases (rendered if local samples exist) -->
+        <div class="card samples-card animate-in" id="samples-section" style="--delay:70ms" hidden>
+          <div class="samples-head">
+            <h3>Synthetische Musterfälle</h3>
+            <span>Klicken zum Laden in die 3D-Bühne</span>
+          </div>
+          <div class="sample-grid" id="sample-grid"></div>
+        </div>
+
+        <div class="trust-strip animate-in" style="--delay:120ms">
+          <div class="trust-item">
+            <strong>Fail-Closed Datenschutz</strong>
+            <span>Name, SV-Nr., Steuer-ID, IBAN &amp; Daten verlassen nie den Rechner.</span>
+          </div>
+          <div class="trust-item">
+            <strong>PDF-Röntgenforensik</strong>
+            <span>Deckt weiß überklebte Originalzahlen, Fremdschriften &amp; Doppelschriften auf.</span>
+          </div>
+          <div class="trust-item">
+            <strong>Amtliche Regeln</strong>
+            <span>BMF-Lohnsteuer-PAP, SV-Beiträge, Prüfziffern &amp; Belegprüfung je Wert.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- STATE B: Live Scanning Pipeline -->
+      <div id="view-scanning" hidden>
+        <div class="card scan-card animate-in">
+          <div class="scan-header">
+            <div class="scan-title">
+              <div class="spinner-ring"></div>
+              <span id="scan-headline">Forensische Prüfung läuft …</span>
+            </div>
+            <span class="stage-meta" id="scan-timer">0,0 s</span>
+          </div>
+
+          <div class="scan-bar-track">
+            <div class="scan-bar-fill" id="scan-bar-fill"></div>
+          </div>
+
+          <ul class="pipeline-list" id="pipeline-list">
+            <li class="pipeline-step" data-step="read_pdf">
+              <span class="step-dot">1</span>
+              <div class="step-copy">
+                <strong>PDF-Struktur &amp; sichtbare Textebene lesen</strong>
+                <small>Überdeckte Originalwerte trennen, OCR-Prüfung, Metadaten &amp; Geometrie</small>
+              </div>
+              <span class="step-live-badge" hidden></span>
+            </li>
+            <li class="pipeline-step" data-step="pseudonymize">
+              <span class="step-dot">2</span>
+              <div class="step-copy">
+                <strong>Lokal pseudonymisieren (Fail-Closed)</strong>
+                <small>Name, SV-Nummer, Steuer-ID, Kontodaten &amp; Datumsangaben durch Platzhalter ersetzen</small>
+              </div>
+              <span class="step-live-badge" hidden></span>
+            </li>
+            <li class="pipeline-step" data-step="extract">
+              <span class="step-dot">3</span>
+              <div class="step-copy">
+                <strong>Werte auslesen &amp; gegen das Dokument belegen</strong>
+                <small>Isolierte Extraktion auf Platzhaltern, Rückübersetzung im Code</small>
+              </div>
+              <span class="step-live-badge" hidden></span>
+            </li>
+            <li class="pipeline-step" data-step="rules">
+              <span class="step-dot">4</span>
+              <div class="step-copy">
+                <strong>Regelwerk, BMF-Lohnsteuer &amp; PDF-Forensik</strong>
+                <small>Arithmetik, Sozialversicherung, Prüfziffern, Schrift- &amp; Schichtanalyse</small>
+              </div>
+              <span class="step-live-badge" hidden></span>
+            </li>
+            <li class="pipeline-step" data-step="employer">
+              <span class="step-dot">5</span>
+              <div class="step-copy">
+                <strong>Arbeitgeber online verifizieren</strong>
+                <small>Quellenabruf (Impressum, Handelsregister) &amp; Adressabgleich</small>
+              </div>
+              <span class="step-live-badge" hidden></span>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- STATE C: Report Dashboard -->
+      <div id="view-report" hidden></div>
+    </section>
+  </main>
+
+  <script type="module" src="/static/app.js"></script>
 </body>
 </html>

@@ -29,6 +29,9 @@ _PATTERNS = [
     ("IBAN", re.compile(r"\b[A-Z]{2}\d{2}(?:\s?[\dX]{4}){3,7}(?:\s?[\dX]{1,4})?\b")),
     ("SVNR", re.compile(r"\b\d{2}\s?\d{6}\s?[A-Z]\s?\d{3}\b")),
     ("STEUERID", re.compile(r"\b(?:\d{11}|\d{2} \d{3} \d{3} \d{3})\b")),  # nur amtliche Schreibweisen
+    # OCR-veränderte SV-Nummern/Kennungen (z. B. Buchstabe als Ziffer gelesen → 12–16 Ziffern) & Personalschlüssel
+    ("ID", re.compile(r"\b\d{12,16}\b" + _NOT_AN_AMOUNT)),
+    ("ID", re.compile(r"\b[A-Z]?\d{4,}(?:/\d+){2,}\b")),
     ("DATUM", re.compile(r"\b\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2})\b")),
     # "Hafenweg 14", "Virnsberger Str. 63" — aber nicht "Stellplatz 40,00" oder DATEV "Stellplatz 4000"
     (
@@ -50,11 +53,26 @@ _PATTERNS = [
         ),
     ),
 ]
-# Kontonummer/BLZ: nur die Zahl hinter der Beschriftung ersetzen
+# Kontonummer/BLZ und beschriftete Kennungen (auch bei OCR-Fehlern wie 13-stelliger SV-Nr.):
+# nur den Wert hinter der Beschriftung ersetzen.
 _KONTO = re.compile(
     r"\b(Konto(?:nummer|[\s.\-]*nr\.?)?|Kto(?:[\s.\-]*nr)?\.?|Bankleitzahl|BLZ)"
     r"([:\s.\-]*)(\d{5,10})\b" + _NOT_AN_AMOUNT,
     re.I,
+)
+_LABELLED_ID = re.compile(
+    r"\b((?:Sozial)?[Vv]ersicherungs(?:nummer|[\s.\-]*nr\.?)|SV[\s.\-]*Nr\.?|RV[\s.\-]*Nr\.?|"
+    r"Personal(?:nummer|[\s.\-]*nr\.?)|Akten(?:zeichen|[\s.\-]*nr\.?))"
+    r"([:\s.\-]*)([A-Z0-9][A-Z0-9/.\-]{6,22}\d)\b" + _NOT_AN_AMOUNT,
+    re.I,
+)
+# Namen von Sachbearbeiter:innen (z. B. "Personalschlüssel Beispiel, Anna" oder "Sachbearbeiter/-in: Max Mustermann")
+_NON_PERSON = r"(?:Management|Abteilung|Personal|Team|Buchhaltung|Lohnbüro|Service|HR|GmbH|AG|KG)"
+_CLERK_NAME = re.compile(
+    r"\b(Sachbearbeiter(?:/-in|in)?|Bearbeiter(?:/-in|in)?|Ansprechpartner(?:/-in|in)?|Personalschlüssel)"
+    r"([:\s\-]+)"
+    rf"((?!{_NON_PERSON}\b)[A-ZÄÖÜ][a-zäöüß\-]{{2,}},\s*(?!{_NON_PERSON}\b)[A-ZÄÖÜ][a-zäöüß\-]{{2,}}"
+    rf"|(?!{_NON_PERSON}\b)[A-ZÄÖÜ][a-zäöüß\-]{{2,}}\s+(?!{_NON_PERSON}\b)[A-ZÄÖÜ][a-zäöüß\-]{{2,}})\b"
 )
 
 
@@ -74,7 +92,7 @@ def _label(kind: str, value: str) -> str:
 
 
 # Was nach dem Ersetzen auf keinen Fall mehr im Text stehen darf.
-_RESIDUAL = [p for kind, p in _PATTERNS if kind in ("IBAN", "SVNR", "STEUERID")] + [_KONTO]
+_RESIDUAL = [p for kind, p in _PATTERNS if kind in ("IBAN", "SVNR", "STEUERID", "ID")] + [_KONTO, _LABELLED_ID]
 
 
 class PseudonymizationError(RuntimeError):
@@ -154,6 +172,8 @@ def pseudonymize(text: str, names: list[str]) -> Pseudonymized:
 
         out = pattern.sub(labelled, out)
     out = _KONTO.sub(lambda m: m.group(1) + m.group(2) + token("ID", m.group(3)), out)
+    out = _LABELLED_ID.sub(lambda m: m.group(1) + m.group(2) + token("ID", m.group(3)), out)
+    out = _CLERK_NAME.sub(lambda m: m.group(1) + m.group(2) + token("NAME", m.group(3)), out)
     for compact in birth_dates:
         out = re.sub(rf"(?<!\d){compact}(?!\d)", lambda m: token("DATUM", m.group(0)), out)
     result.text = out

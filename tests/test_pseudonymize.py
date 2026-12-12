@@ -101,3 +101,23 @@ def test_compact_datev_birth_date_is_replaced_via_sv_number():
     p = pseudonymize("00001 011074 1 rk\nSV 54011074W490\nL 4.51500 67940", ["Robert Wichtig"])
     assert "011074" not in p.text
     assert "4.51500" in p.text and "67940" in p.text  # Beträge ohne Komma bleiben
+
+
+def test_ocr_garbled_sv_number_personnel_key_and_clerk_name_are_replaced():
+    """Regressionsfall (Scan-OCR): OCR-veränderte SV-Nr. (13 Ziffern), Personalschlüssel und
+    Sachbearbeiter-Name dürfen nicht im Klartext an die KI gehen."""
+    text = (
+        "D000999888/12345/001/00009876/1 Muster Service GmbH\n"
+        "Betriebsnummer 88970129  Zeitraum 11/2026\n"
+        "Personalschlüssel Beispiel, Anna\n"
+        "Sachbearbeiter/-in Management\n"
+        "12345/001/00009876/1\n"
+        "SV-Nr.: 9915048591234\n"
+        "Aktennr.: 12345678901.01\n"
+    )
+    p = pseudonymize(text, ["Erika Mustermann"])
+    for secret in ["9915048591234", "12345/001/00009876/1", "D000999888/12345/001/00009876/1", "Beispiel, Anna"]:
+        assert secret not in p.text, secret
+    assert "88970129" in p.text  # Betriebsnummer bleibt für die Regelprüfung erhalten
+    assert "11/2026" in p.text
+    assert "Management" in p.text

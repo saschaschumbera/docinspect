@@ -1,7 +1,9 @@
 """Ablauf einer Prüfung: Text → Schranken → Pseudonymisierung → KI-Extraktion → Prüfungen → Urteil."""
 
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pymupdf
 
@@ -82,30 +84,45 @@ def _employer_findings(payslip: Payslip, names: list[str]) -> list[Finding]:
 
 
 def inspect_pdf(
-    pdf_path: str | Path, names: list[str], web: bool = True, as_of: date | None = None
+    pdf_path: str | Path,
+    names: list[str],
+    web: bool = True,
+    as_of: date | None = None,
+    on_stage: Callable[[str, dict[str, Any]], None] | None = None,
 ) -> tuple[Payslip | None, Report]:
     """Gesamter Ablauf: Text lesen → Gates (Abrechnung? Anweisungen an eine KI?) → Pseudonymisierung →
     KI-Extraktion → Belegprüfung → Regeln → Forensik → Arbeitgeber (web).
 
     names: Name der Person laut Antrag — wird vor der KI-Extraktion aus dem Text entfernt.
     as_of: Prüfdatum für die Aktualität des Nachweises (CLI/Web: heute; None = nicht prüfen).
+    on_stage: optionaler Fortschritts-Callback (stage_id, payload) für die Web-Oberfläche.
     Report.sent_to_ai enthält genau den Text, der an das Modell ging (None = nichts versendet).
     """
+
+    def emit(stage: str, **payload: Any) -> None:
+        if on_stage is not None:
+            on_stage(stage, payload)
+
+    emit("read_pdf")
     try:
         text = pdf_text(pdf_path)
     except ExtractionError as e:
         return None, make_report(analyze_pdf(pdf_path) + [manual_check(str(e))])
 
+    emit("pseudonymize")
     try:
         redacted = redact_for_ai(text, names)
+        emit("extract", replaced=len(redacted.mapping))
         raw = extract_from_redacted(redacted)
     except ExtractionError as e:
         return None, make_report(
             analyze_pdf(pdf_path) + _scan_finding(pdf_path) + [injection_finding(text), manual_check(str(e))]
         )
 
+    emit("rules")
     payslip, report = check_extracted(raw, pdf_path, text, as_of)
     findings = report.findings
     if web and payslip is not None and payslip.employer_name:
+        emit("employer", employer=payslip.employer_name)
         findings = findings + _employer_findings(payslip, names)
     return payslip, make_report(findings, sent_to_ai=redacted.text)

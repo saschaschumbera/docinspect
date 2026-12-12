@@ -56,3 +56,38 @@ def test_rejects_non_pdf():
     client = TestClient(web.app)
     res = client.post("/api/check", files={"file": ("a.txt", b"hallo", "text/plain")}, data={"name": "X Y"})
     assert res.status_code == 415
+
+
+def test_preview_returns_image_and_dimensions(pdf):
+    _, path = pdf
+    client = TestClient(web.app)
+    res = client.post("/api/preview", files={"file": ("a.pdf", path.read_bytes(), "application/pdf")})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["page_image"].startswith("data:image/png;base64,")
+    assert body["page_count"] == 1
+    assert body["width_pt"] > 0
+    assert body["height_pt"] > 0
+
+
+def test_check_stream_emits_stages_and_result(monkeypatch, pdf):
+    payslip, path = pdf
+    monkeypatch.setattr("docinspect.engine.extract_from_redacted", lambda redacted: {})
+    client = TestClient(web.app)
+    res = client.post(
+        "/api/check-stream",
+        files={"file": ("a.pdf", path.read_bytes(), "application/pdf")},
+        data={"name": payslip.employee_name, "web": "false"},
+    )
+    assert res.status_code == 200
+    assert "event: visual" in res.text
+    assert "event: stage" in res.text
+    assert "event: result" in res.text
+
+
+def test_static_assets_served():
+    client = TestClient(web.app)
+    assert client.get("/").status_code == 200
+    assert client.get("/static/styles.css").status_code == 200
+    assert client.get("/static/webgl-stage.js").status_code == 200
+    assert client.get("/static/app.js").status_code == 200
