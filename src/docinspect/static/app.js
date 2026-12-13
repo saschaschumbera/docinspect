@@ -117,6 +117,9 @@ $("btn-reset-cam").addEventListener("click", () => {
 // --- Run Mode Switch ---
 function setRunMode(mode) {
   state.runMode = mode;
+  $("applicant-name").readOnly = mode === "demo";
+  $("web-toggle").disabled = mode === "demo";
+  $("web-toggle").closest("label").hidden = mode === "demo";
   document.querySelectorAll("[data-run-mode]").forEach((b) => {
     b.classList.toggle("active", b.dataset.runMode === mode);
   });
@@ -125,12 +128,24 @@ function setRunMode(mode) {
 }
 
 document.querySelectorAll("[data-run-mode]").forEach((btn) => {
-  btn.addEventListener("click", () => setRunMode(btn.dataset.runMode));
+  btn.addEventListener("click", () => {
+    if (btn.dataset.runMode === "demo" && !state.sampleId) {
+      $("samples-section").scrollIntoView({ block: "center" });
+      $("sample-grid").querySelector("button")?.focus({ preventScroll: true });
+      return;
+    }
+    setRunMode(btn.dataset.runMode);
+  });
 });
 
 // --- File Selection & Instant 3D Preview ---
 async function selectFile(file, opts = {}) {
   if (!file) return;
+  if (state.sampleId && !opts.sampleId) $("applicant-name").value = "";
+  state.visual = null;
+  stage.setIdleState();
+  setStageViewMode("flat");
+  updateStageControls(null);
   state.file = file;
   state.sampleId = opts.sampleId || null;
 
@@ -153,6 +168,7 @@ async function selectFile(file, opts = {}) {
     const res = await fetch("/api/preview", { method: "POST", body: fd });
     if (res.ok) {
       const vis = await res.json();
+      if (state.file !== file || $("view-intake").hidden) return;
       state.visual = vis;
       // Show clean PDF surface before inspection runs
       await stage.setVisual({
@@ -233,8 +249,12 @@ async function initSamples() {
         btn.classList.add("selected");
 
         const pdfRes = await fetch(`/api/samples/${encodeURIComponent(sample.id)}/pdf`);
-        if (!pdfRes.ok) return;
+        if (!pdfRes.ok) {
+          btn.classList.remove("selected");
+          return;
+        }
         const blob = await pdfRes.blob();
+        if (!btn.classList.contains("selected") || $("view-intake").hidden) return;
         const file = new File([blob], sample.filename, { type: "application/pdf" });
         $("applicant-name").value = sample.employee_name || "";
         setRunMode("demo");
@@ -251,6 +271,11 @@ function startScanUI(withWeb) {
   $("view-intake").hidden = true;
   $("view-report").hidden = true;
   $("view-scanning").hidden = false;
+  $("mode-switch").hidden = true;
+  $("run-label").hidden = state.runMode !== "demo";
+  $("scan-headline").textContent = state.runMode === "demo" ? "Lokaler Muster-Lauf …" : "Forensische Prüfung läuft …";
+  $("scan-timer").textContent = "0,0 s";
+  $("view-scanning").scrollIntoView({ block: "start" });
   $("btn-new-check").hidden = true;
 
   const employerLi = document.querySelector('[data-step="employer"]');
@@ -393,7 +418,7 @@ function findBBoxForAmount(val) {
 
 function renderFindingCard(f, idx) {
   const sevClass = f.passed ? "ok" : f.severity;
-  const sevLabel = f.passed ? "Bestanden" : f.severity === "hard" ? "Hart · Manipulation" : "Hinweis · Prüfen";
+  const sevLabel = f.passed ? "Bestanden" : f.severity === "hard" ? "Harter Befund" : "Hinweis · Prüfen";
   const focusInfo = !f.passed ? findBBoxForRule(f.rule_id) : null;
 
   const compareHtml =
@@ -420,7 +445,7 @@ function renderFindingCard(f, idx) {
         </div>
         ${jumpBtn}
       </div>
-      <div class="finding-msg">${esc(f.message)}</div>
+      <div class="finding-msg">Prüfregel: ${esc(f.message)}</div>
       ${compareHtml}
     </article>`;
 }
@@ -631,6 +656,8 @@ function renderReport(data) {
     </div>
   `;
 
+  $("view-report").scrollIntoView({ block: "start" });
+
   // Animate score ring smoothly after paint
   requestAnimationFrame(() => {
     const fg = document.querySelector(".fg-ring");
@@ -656,6 +683,7 @@ function renderReport(data) {
       if (!info) return;
       setStageViewMode("xray");
       stage.focusBBox(info.bbox, info.label, true);
+      document.querySelector(".stage-panel").scrollIntoView({ block: "nearest" });
     });
   });
 
@@ -666,12 +694,14 @@ function renderReport(data) {
       if (!bbox) return;
       setStageViewMode("flat");
       stage.focusBBox(bbox, tile.dataset.focusLabel || "", false);
+      document.querySelector(".stage-panel").scrollIntoView({ block: "nearest" });
     });
   });
 
   // Upload full forensic visual layers to WebGL stage
   if (state.visual) {
     stage.setVisual(state.visual).then(() => {
+      if (!state.report) return;
       updateStageControls(state.visual, true);
       const hasXrayHits =
         (state.visual.covered?.length || 0) > 0 || (state.visual.font_outliers?.length || 0) > 0;
@@ -743,9 +773,8 @@ $("check-form").addEventListener("submit", async (e) => {
     });
 
     stopScanUI();
-    if (finalResult) {
-      renderReport(finalResult);
-    }
+    if (!finalResult) throw new Error("Verbindung vor dem Prüfergebnis beendet. Bitte erneut prüfen.");
+    renderReport(finalResult);
   } catch (err) {
     stopScanUI();
     $("view-scanning").hidden = true;
@@ -765,20 +794,25 @@ $("btn-new-check").addEventListener("click", () => {
   setBreadcrumb("intake");
   stage.setAutoOrbit(false);
   $("btn-orbit").classList.remove("active");
-  if (state.visual) {
-    stage.setVisual({
-      ...state.visual,
-      covered: [],
-      white_covers: [],
-      invisible: [],
-      font_outliers: [],
-      geometry_outliers: [],
-    });
-    setStageViewMode("flat");
-    updateStageControls(state.visual, false);
-  } else {
-    stage.setIdleState();
-  }
+  state.file = state.sampleId = state.visual = null;
+  $("check-form").reset();
+  $("explode-slider").value = "1";
+  stage.setExplode(1);
+  $("view-report").replaceChildren();
+  $("dropzone").classList.remove("has-file");
+  $("drop-empty").hidden = false;
+  $("drop-filled").hidden = true;
+  $("selected-filename").textContent = "";
+  $("selected-filemeta").textContent = "";
+  $("stage-filename").textContent = "Bereit für PDF-Dokument";
+  document.querySelector(".sample-btn.selected")?.classList.remove("selected");
+  $("mode-switch").hidden = !state.samples.length;
+  $("run-label").hidden = true;
+  setRunMode("live");
+  stage.setIdleState();
+  setStageViewMode("flat");
+  updateStageControls(null);
+  window.scrollTo(0, 0);
 });
 
 initSamples();

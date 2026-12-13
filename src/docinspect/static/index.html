@@ -36,6 +36,7 @@
         <button type="button" class="mode-btn active" data-run-mode="live">Live-KI</button>
         <button type="button" class="mode-btn" data-run-mode="demo">Muster-Lauf</button>
       </div>
+      <span class="stage-badge" id="run-label" hidden>Muster</span>
       <button type="button" class="btn-ghost" id="btn-new-check" hidden>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
         Neue Prüfung
@@ -104,13 +105,13 @@
           </p>
 
           <div class="dropzone" id="dropzone">
-            <input type="file" id="file-input" accept="application/pdf">
+            <input type="file" id="file-input" aria-label="PDF auswählen" accept="application/pdf">
             <div class="drop-empty" id="drop-empty">
               <div class="drop-icon">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
               </div>
               <div class="drop-title">Gehaltsabrechnung (PDF) hier ablegen oder auswählen</div>
-              <div class="drop-sub">Max. 10 MB · Sofortige 3D-Vorschau · Verarbeitung startet erst auf Klick</div>
+              <div class="drop-sub">Max. 10 MB · Sofortige 3D-Vorschau · Lokale Vorschau sofort · Prüfung erst auf Klick</div>
             </div>
             <div class="drop-file-row" id="drop-filled" hidden>
               <div class="drop-file-info">
@@ -157,7 +158,7 @@
         <div class="card samples-card animate-in" id="samples-section" style="--delay:70ms" hidden>
           <div class="samples-head">
             <h3>Synthetische Musterfälle</h3>
-            <span>Klicken zum Laden in die 3D-Bühne</span>
+            <span>Auswählen und ohne externe KI prüfen</span>
           </div>
           <div class="sample-grid" id="sample-grid"></div>
         </div>
@@ -165,7 +166,7 @@
         <div class="trust-strip animate-in" style="--delay:120ms">
           <div class="trust-item">
             <strong>Fail-Closed Datenschutz</strong>
-            <span>Name, SV-Nr., Steuer-ID, IBAN &amp; Daten verlassen nie den Rechner.</span>
+            <span>Erkannte persönliche Angaben werden vor der KI-Anfrage lokal ersetzt.</span>
           </div>
           <div class="trust-item">
             <strong>PDF-Röntgenforensik</strong>
@@ -179,7 +180,7 @@
       </div>
 
       <!-- STATE B: Live Scanning Pipeline -->
-      <div id="view-scanning" hidden>
+      <div id="view-scanning" role="status" hidden>
         <div class="card scan-card animate-in">
           <div class="scan-header">
             <div class="scan-title">
@@ -239,7 +240,7 @@
       </div>
 
       <!-- STATE C: Report Dashboard -->
-      <div id="view-report" hidden></div>
+      <div id="view-report" aria-live="polite" hidden></div>
     </section>
   </main>
 

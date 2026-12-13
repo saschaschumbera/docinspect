@@ -618,7 +618,7 @@ export class ForensicWebGLStage {
     await new Promise((resolve) => {
       const img = new Image();
       img.onload = () => {
-        this._uploadTexture(this.texDoc, img);
+        if (this.visual === visual) this._uploadTexture(this.texDoc, img);
         resolve();
       };
       img.onerror = resolve;
